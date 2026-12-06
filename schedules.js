@@ -31,17 +31,18 @@ function dailyPerson(parent,key){
  if(row)return row;
  row=document.createElement('details');row.className='report-person';row.dataset.group=key;row.offset=0;
  row.append(document.createElement('summary'),document.createElement('div'));parent.append(row);
- row.ontoggle=()=>{if(row.open)loadDailyPage(row);};return row;
+ row.ontoggle=()=>{if(row.open){if(key==='appointments')loadDailyPage(row);else syncReportDrawers(row);}};return row;
 }
-async function loadDailyPage(row){
- const revision=row.request=(row.request||0)+1,identity=user,scope=dailyScope;
- const params=dailyParams(),key=row.dataset.group,pane=row.lastElementChild;
- params.set('view',key==='appointments'?'appointments':'person');params.set('offset',row.offset);
- if(key!=='appointments'){params.set('owner',key);params.set('includeClosed','1');}
- const valid=()=>row.isConnected&&row.request===revision&&user===identity&&scope===dailyScope;
+async function loadDailyPage(row,drawer=null){
+ const target=drawer||row,revision=target.request=(target.request||0)+1,identity=user,scope=dailyScope;
+ const params=dailyParams(),key=row.dataset.group,pane=target.lastElementChild;
+ params.set('view',key==='appointments'?'appointments':'person');params.set('offset',target.offset);
+ if(key!=='appointments'){params.set('owner',key);if(drawer)params.set('bucket',drawer.dataset.bucket);}
+ const valid=()=>target.isConnected&&target.request===revision&&user===identity&&scope===dailyScope&&row.open&&(!drawer||drawer.open);
+ if(!pane.childElementCount)pane.textContent='讀取工單…';
  try{
   const r=await api('tickets/daily?'+params);if(!valid())return;
-  if(!r.rows.length&&row.offset){row.offset=0;return loadDailyPage(row);}
+  if(!r.rows.length&&target.offset){target.offset=0;return loadDailyPage(row,drawer);}
   const focus=pane.contains(document.activeElement)?document.activeElement.dataset.key:null;
   const buttons=r.rows.map(t=>{
    const text=key==='appointments'?t.appointment.slice(11)+' · '+t.owner:t.status==='new'?'待接單':t.status==='review'?'待驗收':t.status==='done'?'今日結案':t.reported?'已回報':'待回報';
@@ -53,11 +54,11 @@ async function loadDailyPage(row){
    button.replaceChildren(title,meta);
    button.dataset.key=t.id;return button;
   });
-  function page(label,delta){const btn=dailyButton(label,()=>{row.offset+=delta;loadDailyPage(row);});btn.dataset.key=label;buttons.push(btn);}
-  if(row.offset)page('上一頁',-20);if(r.more)page('下一頁',20);
+  function page(label,delta){const btn=dailyButton(label,()=>{target.offset+=delta;loadDailyPage(row,drawer);});btn.dataset.key=label;buttons.push(btn);}
+  if(target.offset)page('上一頁',-20);if(r.more)page('下一頁',20);
   pane.replaceChildren(...buttons);if(!buttons.length)pane.textContent='沒有符合的工單。';
-  if(focus)(buttons.find(btn=>btn.dataset.key===focus)||row.firstElementChild).focus({preventScroll:true});
- }catch(e){if(valid())pane.replaceChildren(dailyButton('明細讀取失敗，重試',()=>loadDailyPage(row)));}
+  if(focus)(buttons.find(btn=>btn.dataset.key===focus)||target.firstElementChild).focus({preventScroll:true});
+ }catch(e){if(valid())pane.replaceChildren(dailyButton('明細讀取失敗，重試',()=>loadDailyPage(row,drawer)));}
 }
 let priorityTicket=null;
 function clearCommandPriority(){
@@ -103,6 +104,39 @@ function renderReportSummary(row,person,entries){
  if(entries.some(([, ,v])=>v===null))metrics.append(el('span','report-compact-missing','部分統計暫缺'));
  summary.replaceChildren(name,metrics);
 }
+function syncReportDrawers(row){
+ const pane=row.lastElementChild,entries=row.workload||[],nonzero=entries.filter(([, ,v])=>v>0);
+ const focused=document.activeElement;
+ const existing=new Map(Array.from(pane.querySelectorAll(':scope > .report-status-drawer')).map(el=>[el.dataset.bucket,el]));
+ const wanted=new Set(nonzero.map(([kind])=>kind));
+ let moveFocus=false;
+ for(const [kind,drawer] of existing)if(!wanted.has(kind)){
+  if(drawer.contains(focused))moveFocus=true;
+  drawer.remove();
+ }
+ for(const old of Array.from(pane.querySelectorAll(':scope > .report-drawer-state')))old.remove();
+ let index=0;
+ for(const [kind,label,count] of nonzero){
+  let drawer=existing.get(kind);
+  if(!drawer){
+   drawer=document.createElement('details');drawer.className='report-status-drawer';drawer.dataset.bucket=kind;drawer.offset=0;
+   const summary=document.createElement('summary'),name=document.createElement('span'),amount=document.createElement('strong');
+   name.textContent=label;summary.append(name,amount);
+   const list=document.createElement('div');list.className='report-bucket-cases';
+   drawer.append(summary,list);
+   drawer.ontoggle=()=>{if(drawer.open&&row.open)void loadDailyPage(row,drawer);};
+  }
+  const at=pane.children[index++]||null;if(at!==drawer)pane.insertBefore(drawer,at);
+  drawer.querySelector('summary strong').textContent=count+' 件';
+  if(drawer.open)void loadDailyPage(row,drawer);
+ }
+ const missing=entries.some(([, ,v])=>v===null);
+ if(!nonzero.length||missing){
+  const p=document.createElement('p');p.className='report-drawer-state';
+  p.textContent=missing?'部分統計暫缺，可重新整理再試。':'目前沒有工單需要顯示。';pane.append(p);
+ }
+ if(moveFocus)row.firstElementChild.focus({preventScroll:true});
+}
 function syncPersonReport(visible,groups,active,idle,fold){
  const focused=document.activeElement,focusedRow=focused?.closest('.report-person');
  const existing=new Map([...active.children,...idle.children].map(row=>[row.dataset.group,row]));
@@ -116,8 +150,8 @@ function syncPersonReport(visible,groups,active,idle,fold){
   const row=existing.get(person.id)||dailyPerson(target,person.id);
   if(row!==at)target.insertBefore(row,at);
   if(isZero)countZero++;else activeIndex++;
-  renderReportSummary(row,person,entries);
-  if(row.open)loadDailyPage(row);
+  row.workload=entries;renderReportSummary(row,person,entries);
+  if(row.open)syncReportDrawers(row);
  }
  fold.hidden=countZero===0;
  $('reportZeroCount').textContent=countZero+' 人';
