@@ -76,7 +76,7 @@ function detail(){
  clearDetailMedia();
  const t=currentTicket();if(!t)return;
  completionDraft=(editMode==='review'||editMode==='note'&&actingAsAssignee(t)&&['active','blocked'].includes(t.status))?{photo:'',pending:false,job:0}:null;
- $('taskTitle').textContent=t.title;$('taskRef').textContent=t.id+' · 工單';
+ $('taskTitle').textContent=t.title;
  $('detail').dataset.marker=detailColors.some(([key])=>key===t.marker)?t.marker:'';
  const src=t.schedule, due=deadline(t,day(),SGUT_CYCLE.time(new Date()));
  const live=t.status!=='done',staffUser=actingAsAssignee(t),admin=!staffUser&&['dispatch','lead'].includes(role),collab=!staffUser&&!admin&&isCollaborator(t),reviewer=!staffUser&&role==='reviewer',verify=admin||reviewer;
@@ -98,7 +98,7 @@ function detail(){
    primary.push(t.change?.type==='transfer'?'<button type="button" class="ticket-main-button main" disabled aria-describedby="transferReviewHint">送驗收</button>':coreButton('mode:review','送驗收'));
   }
   if(verify&&t.status==='review'&&!next.includes('confirm:close'))primary.push(coreButton('confirm:close','驗收結案'));
-  if(!staffWorking&&!(admin&&t.status==='review'))primary.push(coreButton('mode:closure','結案'));
+ 
  }
  if(live&&collab)primary.push(coreButton('mode:note','協辦備註'));
  if(live&&reviewer&&t.status==='review') {
@@ -155,37 +155,35 @@ function detail(){
   }[confirming];
   if(m)editor='<section class="ticket-editor" aria-label="'+m[0]+'"><h3>'+m[0]+'</h3><p>'+esc(m[1])+'</p><div class="ticket-submit-row">'+coreButton(confirming,m[0],confirming==='decline'?'caution':'key')+detailsButton('cancel','返回')+'</div></section>';
  }
- const original=t.hasPhoto?'<div><button id="togglePhoto" class="ticket-inline" type="button" aria-expanded="false">查看派單照片</button><img id="detailPhoto" class="detailpic" hidden alt="派單照片"></div>':'';
- const media=src?'<details class="ticket-attachments"><summary>排程來源</summary><div><p>定期開單：'+esc(src.openAt)+'</p>'+(src.checklist?'<p class="schedule-note">'+esc(src.checklist)+'</p>':'')+(src.checkId?'<p>原檢查表：'+esc(src.checkId)+'</p>':'')+(src.checkUrl?.startsWith('https://')?'<a href="'+esc(src.checkUrl)+'" target="_blank" rel="noopener noreferrer">開啟原檢查表</a>':'')+'</div></details>':'';
- const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p>'+(x.evidence?'<details><summary>查看這次回報的照片</summary><img loading="lazy" class="detailpic" alt="回報照片" data-media="'+photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence))+'"></details>':'')+'<time>'+esc(x.time)+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time></li>';
- const recent=logs.slice(0,3).map(fmt).join(''), older=logs.slice(3).map(fmt).join('');
- $('detailBody').innerHTML=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+'<div class="ticket-facts"><div class="ticket-status">'+badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+
-  '<span class="ticket-fact-label">'+esc(SGUT_CATEGORIES.label(t.category))+' · '+esc(t.owner)+'</span></div>'+(t.collaborators?.length?'<p><strong>協辦</strong> '+esc(t.collaborators.map(p=>p.label).join('、'))+'</p>':'')+
-  '<div class="ticket-dates"><span><strong>預約</strong> '+esc(t.appointment||'未設定')+'</span><span><strong>期限</strong> '+esc(t.due)+(src?.dueTime?' '+esc(src.dueTime):'')+'</span></div></div>'+
-  (t.location?'<p><strong>地點</strong> '+esc(t.location)+'</p>':'')+(t.instruction?'<details><summary>詳細說明</summary><p class="ticket-instruction">'+esc(t.instruction)+'</p></details>':'')+original+
+ const original=t.hasPhoto?'<details class="detail-fold"><summary>派單照片</summary><img class="detailpic" alt="派單照片" data-media="'+esc(photoUrl(t))+'"></details>':'';
+ const source=src?'<details class="detail-fold"><summary>排程來源</summary><div class="detail-fold-body"><p>定期開單：'+esc(src.openAt)+'</p>'+(src.checklist?'<p class="schedule-note">'+esc(src.checklist)+'</p>':'')+(src.checkId?'<p>原檢查表：'+esc(src.checkId)+'</p>':'')+(src.checkUrl?.startsWith('https://')?'<a href="'+esc(src.checkUrl)+'" target="_blank" rel="noopener noreferrer">開啟原檢查表</a>':'')+'</div></details>':'';
+ const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p><time>'+esc(x.time)+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time>'+(x.evidence?'<details class="detail-evidence"><summary>查看這次回報的照片</summary><img loading="lazy" class="detailpic" alt="回報照片" data-media="'+esc(photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence)))+'"></details>':'')+'</li>';
+ const latest=logs[0],older=logs.slice(1);
+ $('taskRef').innerHTML=badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'');
+ const fact=(label,value)=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>';
+ const dueText=t.due?t.due+(src?.dueTime?' '+src.dueTime:''):'未設定';
+ const facts='<dl class="detail-key-facts">'+fact('主責人',t.owner||'未指定')+fact('完成期限',dueText)+'</dl>';
+ const job=(t.instruction||t.location||t.appointment)?'<section class="detail-job" aria-label="交辦內容"><h3>交辦內容</h3><dl class="detail-meta">'+(t.location?fact('作業地點',t.location):'')+(t.appointment?fact('預約時間',t.appointment):'')+'</dl>'+(t.instruction?'<p class="ticket-instruction">'+esc(t.instruction)+'</p>':'')+'</section>':'';
+ const extra='<details class="detail-fold"><summary>案件資訊</summary><dl class="detail-meta detail-fold-body">'+fact('分類',SGUT_CATEGORIES.label(t.category))+(t.collaborators?.length?fact('協辦人',t.collaborators.map(p=>p.label).join('、')):'')+(!t.appointment?fact('預約時間','未設定'):'')+fact('工單號',t.id)+'</dl></details>';
+ const prior=older.length?'<details class="detail-fold"><summary>較早的歷程 <span>'+older.length+' 筆</span></summary><ol class="timeline">'+older.map(fmt).join('')+'</ol></details>':'';
+ const controls=(primary.length||specialControl)?'<div class="ticket-control">'+(primary.length?'<div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>':'')+specialControl+'</div>':'';
+ $('detailBody').innerHTML=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+
+  '<section class="detail-latest" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">最新進度</h3>'+
+  (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+job+
   (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':'')+
-  (supplement?'<p class="ticket-supplement-reason">'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
-  (next?'<div class="ticket-next" aria-label="建議的下一步">'+next+'</div>':'')+
-  '<div class="ticket-control"><div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>'+specialControl+'</div>'+editor+stateStrip+pending+
+  (supplement?'<p class="ticket-supplement-reason"><strong>待補件</strong><br>'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
+  pending+(next?'<div class="ticket-next" aria-label="建議的下一步">'+next+stateStrip+'</div>':'')+
+  controls+editor+
   '<p class="error" id="detailError" role="alert"></p>'+
   '<section id="detailRecovery" class="detail-recovery" aria-label="核對工單最新版" hidden><p id="detailRecoveryText" role="status"></p>'+
   '<div class="buttonrow"><button type="button" class="secondary" data-recover="check">核對最新狀態</button>'+
   '<button type="button" class="outline" id="rebaseTicket" data-recover="apply" hidden>保留內容，改用最新版本</button></div></section>'+
-  '<section class="ticket-history" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">進度歷程 <span>'+logs.length+'</span></h3>'+
-  (recent?'<ol class="timeline">'+recent+'</ol>':'<p class="muted">尚無進度。</p>')+
-  (older?'<details class="ticket-older"><summary>更早的 '+(logs.length-3)+' 筆</summary><ol class="timeline">'+older+'</ol></details>':'')+'</section>'+media;
+  '<div class="detail-folds">'+extra+original+prior+source+'</div>';
  for(const image of $('detailBody').querySelectorAll('img[data-media]')){
   const holder=image.closest('details');
   holder.addEventListener('toggle',()=>{if(holder.open)void fetchDetailMedia(image,image.dataset.media);});
  }
- $('togglePhoto')?.addEventListener('click',()=>{
-  const b=$('togglePhoto'),pic=$('detailPhoto'),shown=pic.hidden;pic.hidden=!shown;
-  b.setAttribute('aria-expanded',String(shown));b.textContent=shown?'收起派單照片':'查看派單照片';
-  if(shown&&!pic.getAttribute('src')){
-   pic.onerror=()=>{pic.removeAttribute('src');pic.hidden=true;b.textContent='重新載入照片';b.setAttribute('aria-expanded','false');$('detailError').textContent='照片暫時無法載入。可稍後再試。';};
-   void fetchDetailMedia(pic,photoUrl(t));
-  }
- });
+
 }
 function guardDraft(){
  return !hasDetailDraft()||confirm('這次輸入還沒儲存，要放棄嗎？');
