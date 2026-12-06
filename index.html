@@ -3,8 +3,8 @@
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://handoff-pilot-api.charmingchen.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102849">
-<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=15">
-<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=10" defer></script><script src="detail.js?v=6" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js?v=10" defer></script><script src="calendar.js?v=8" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
+<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=16">
+<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=10" defer></script><script src="detail.js?v=7" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js?v=11" defer></script><script src="calendar.js?v=8" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="sgut-app-192.png"><meta name="theme-color" content="#102849">
 </head>
 <body>
@@ -58,7 +58,7 @@
     </div>
     <section id="myReminders" class="appointment-banner personal-reminders" aria-labelledby="myRemindersTitle" hidden><strong id="myRemindersTitle">我的預約提醒</strong><div id="myReminderItems" aria-live="polite"></div></section>
     <div id="todayAppointments" class="appointment-banner" role="status" hidden></div>
-    <section id="reportBoard" class="queue report-board" aria-labelledby="reportTitle" hidden><div class="listhead"><div><h2 id="reportTitle">承辦人今日回報</h2><p>以主責計算：已接單的工單按今日回報分組，待接單與待驗收另外計。</p></div></div><div id="reportRows"></div></section>
+    <section id="reportBoard" class="queue report-board" aria-labelledby="reportTitle" hidden><div class="listhead"><div><h2 id="reportTitle">承辦人今日回報</h2><p>以主責計算：待接單、待驗收是目前件數，其餘是今天的紀錄。</p></div></div><div id="reportRows"></div></section>
     <button id="recentDispatch" type="button" class="link" hidden></button>
     <p id="assigneeHint" class="notice" hidden>目前沒有可派單的承辦人。</p>
     <section class="queue" aria-labelledby="listTitle">

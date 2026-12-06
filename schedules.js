@@ -17,12 +17,13 @@ const dailyParams=()=>new URLSearchParams({owner:role==='staff'?'':$('managerSta
 function dailyButton(label,callback){
  const button=document.createElement('button');button.type='button';button.className='link';button.textContent=label;button.onclick=callback;return button;
 }
-async function openDailyTicket(id){
+async function openDailyTicket(id,closed=false){
  const identity=user;
  try{
-  const result=await api('tickets/find?'+new URLSearchParams({id}));
+  const result=closed?await api('tickets/'+encodeURIComponent(id)):await api('tickets/find?'+new URLSearchParams({id}));
   if(user!==identity)return;
-  if(result.tickets[0])openTicket(id,result.tickets[0]);else toast('工單已結案或已改派，請重新整理。');
+  const ticket=closed?result.ticket:result.tickets?.[0];
+  if(ticket)openTicket(id,ticket);else toast('工單已結案或已改派，請重新整理。');
  }catch(e){if(user===identity)toast(e.message);}
 }
 function dailyPerson(parent,key){
@@ -36,15 +37,15 @@ async function loadDailyPage(row){
  const revision=row.request=(row.request||0)+1,identity=user,scope=dailyScope;
  const params=dailyParams(),key=row.dataset.group,pane=row.lastElementChild;
  params.set('view',key==='appointments'?'appointments':'person');params.set('offset',row.offset);
- if(key!=='appointments')params.set('owner',key);
+ if(key!=='appointments'){params.set('owner',key);params.set('includeClosed','1');}
  const valid=()=>row.isConnected&&row.request===revision&&user===identity&&scope===dailyScope;
  try{
   const r=await api('tickets/daily?'+params);if(!valid())return;
   if(!r.rows.length&&row.offset){row.offset=0;return loadDailyPage(row);}
   const focus=pane.contains(document.activeElement)?document.activeElement.dataset.key:null;
   const buttons=r.rows.map(t=>{
-   const text=key==='appointments'?t.appointment.slice(11)+' · '+t.owner:t.status==='new'?'待接單':t.status==='review'?'待驗收':t.reported?'已回報':'待回報';
-   const button=dailyButton(t.id+' · '+t.title+' · '+text,()=>openDailyTicket(t.id));button.dataset.key=t.id;return button;
+   const text=key==='appointments'?t.appointment.slice(11)+' · '+t.owner:t.status==='new'?'待接單':t.status==='review'?'待驗收':t.status==='done'?'今日結案':t.reported?'已回報':'待回報';
+   const button=dailyButton(t.id+' · '+t.title+' · '+text,()=>openDailyTicket(t.id,t.status==='done'));button.dataset.key=t.id;return button;
   });
   function page(label,delta){const btn=dailyButton(label,()=>{row.offset+=delta;loadDailyPage(row);});btn.dataset.key=label;buttons.push(btn);}
   if(row.offset)page('上一頁',-20);if(r.more)page('下一頁',20);
@@ -79,21 +80,22 @@ function reportWorkload(group){
  const count=v=>Math.max(0,Math.trunc(Number(v)||0));
  const working=count(group.working),known=group.workingReplied!=null||working===0;
  const replied=known?Math.min(working,count(group.workingReplied)):null;
- return {replied,waiting:known?working-replied:null,unaccepted:count(group.new),review:count(group.review)};
+ return {replied,waiting:known?working-replied:null,unaccepted:count(group.new),review:count(group.review),closed:group.closedToday==null?(group.ownerId?null:0):count(group.closedToday)};
 }
 function renderReportSummary(summary,person,group){
- const {replied,waiting,unaccepted,review}=reportWorkload(group);
+ const {replied,waiting,unaccepted,review,closed}=reportWorkload(group);
  const el=(tag,className,text)=>{const node=document.createElement(tag);node.className=className;if(text!=null)node.textContent=text;return node;};
  const header=el('span','report-person-head'),name=el('strong','report-name',person.label);
  header.append(name);
- if(review)header.append(el('span','report-review','另有待驗收 '+review+' 件'));
- const metrics=el('span','report-person-metrics');
- for(const [key,label,value] of [['replied','已回報',replied],['waiting','待回報',waiting],['unaccepted','待接單',unaccepted]]){
+ const metrics=el('span','report-person-metrics'), progress=el('span','report-person-progress');
+ for(const [key,label,value] of [['unaccepted','待接單',unaccepted],['review','待驗收',review],['closed','今日結案',closed]]){
   const metric=el('span','report-person-metric');metric.dataset.kind=key;
   metric.dataset.hasCount=String(value>0);
   metric.append(el('strong','report-person-value',value===null?'—':String(value)),el('span','report-person-label',label));
   metrics.append(metric);
  }
+ progress.append(el('span','report-today-replied','已回報 '+(replied??'—')),el('span',waiting>0?'report-today-waiting report-follow':'report-today-waiting','待回報 '+(waiting??'—')));
+ header.append(progress);
  summary.replaceChildren(header,metrics);
 }
 async function renderReport(today){
