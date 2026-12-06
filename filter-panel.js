@@ -4,15 +4,35 @@ const filterActions={note:'備註／回報',accept:'接單',appointment:'改約'
 const filterData={active:{},archive:{}};
 const eId=(scope,name)=>scope+'-'+name;
 const filterNode=(scope,name)=>$(eId(scope,name));
+function archiveClassOptions(){
+ const pick=(value,label)=>'<label><input type="checkbox" name="archiveCategory" value="'+esc(value)+'">'+esc(label)+'</label>';
+ return SGUT_CATEGORIES.groups.map(([group,label,leaves])=>
+  '<fieldset><legend>'+esc(label)+'</legend><div class="archive-option-grid">'+pick('group:'+group,'全部'+label)+
+  leaves.map(([id,name])=>pick(id,name)).join('')+'</div></fieldset>').join('')+
+  '<fieldset><legend>其他</legend><div class="archive-option-grid">'+pick('unclassified','未分類')+'</div></fieldset>';
+}
+function archivePicker(name,title,body){
+ return '<details id="archive-picker-'+name+'" class="archive-picker"><summary><span>'+title+'</span>'+
+  '<small data-picked>不限</small></summary><div class="archive-picker-body">'+body+'</div></details>';
+}
+function updateArchivePickCounts(){
+ for(const [name,unit] of [['category','類'],['handler','人']]){
+  const picker=$('archive-picker-'+name);if(!picker)continue;
+  const n=picker.querySelectorAll('input:checked').length;
+  picker.querySelector('[data-picked]').textContent=n?'已選 '+n+' '+unit:'不限';
+ }
+}
 function filterMarkup(scope){
  const opt=(k,v)=>'<option value="'+esc(k)+'">'+esc(v)+'</option>';
  const sel=(label,key,options)=>'<div><label for="'+eId(scope,key)+'">'+label+'</label><select id="'+eId(scope,key)+'">'+options+'</select></div>';
  const input=(label,key,type,attrs='')=>'<div><label for="'+eId(scope,key)+'">'+label+'</label><input id="'+eId(scope,key)+'" type="'+type+'" '+attrs+'></div>';
  const opts=Object.entries(filterBasis).filter(([k])=>scope==='archive'||k!=='closed').map(([k,v])=>opt(k,v)).join('');
- return '<details class="advanced-filters" id="'+eId(scope,'filters')+'"><summary>進階篩選 <span id="'+eId(scope,'summary')+'"></span></summary><form id="'+eId(scope,'form')+'" class="advanced-form">'+
+ return '<details class="advanced-filters" id="'+eId(scope,'filters')+'"><summary>'+(scope==='archive'?'篩選分類、處理人與期間':'進階篩選')+' <span id="'+eId(scope,'summary')+'"></span></summary><form id="'+eId(scope,'form')+'" class="advanced-form">'+
+  (scope==='archive'?'<p class="archive-filter-help">同一欄勾多項，符合任一即可；不同欄的條件要同時符合。</p><div class="archive-pick-stack">'+
+   archivePicker('category','工作分類（可複選）',archiveClassOptions())+
+   archivePicker('handler','處理人（可複選）','<p class="archive-handler-help">依有紀錄的實際處理人篩選，不只看主責。</p><p id="archiveHandlersStatus" role="status">展開後載入名單。</p><div id="archiveHandlersChoices" class="archive-option-grid"></div><button type="button" class="secondary" id="archiveHandlersRetry" hidden>重試載入</button>')+'</div>':'')+
   '<div class="advanced-grid">'+input('精確單號','number','text','maxlength="20" placeholder="例如 GA-002"')+
   sel('處理類型','action',opt('','不限處理類型')+Object.entries(filterActions).map(([k,v])=>opt(k,v)).join(''))+
-  (scope==='archive'?sel('工作分類','class',categoryOptions(true)):'')+
   sel('日期依據','basis',opts)+
   '<div class="advanced-window">'+input('起始日期','fromDate','date')+input('起始時間（選填）','fromTime','time')+
   input('結束日期','toDate','date')+input('結束時間（選填）','toTime','time')+'</div></div>'+
@@ -24,19 +44,23 @@ for(const [scope,id] of [['active','activeAdvanced'],['archive','archiveAdvanced
  resetFilterForm(scope);
  filterNode(scope,'form').onsubmit=e=>{
   e.preventDefault();const val=k=>filterNode(scope,k).value;
-  const id=val('number').trim().normalize('NFKC').toUpperCase(),action=val('action'),dateBy=val('basis'),category=filterNode(scope,'class')?.value||'';
+  const id=val('number').trim().normalize('NFKC').toUpperCase(),action=val('action'),dateBy=val('basis');
+  const checked=name=>[...filterNode(scope,'form').querySelectorAll('input[name="'+name+'"]:checked')].map(x=>x.value);
+  const category=scope==='archive'?checked('archiveCategory'):[],handler=scope==='archive'?checked('archiveHandler'):[];
   const dateFrom=val('fromDate'),dateTo=val('toDate'),timeFrom=val('fromTime'),timeTo=val('toTime'),err=filterNode(scope,'error');
   const from=dateFrom+(dateFrom&&timeFrom?'T'+timeFrom:''),to=dateTo+(dateTo&&timeTo?'T'+timeTo:'');
   if(id&&(!/^(?:GA-)?\d{1,10}$/.test(id)||Number(id.replace('GA-',''))<1)){err.textContent='請輸入單號，例如 GA-002 或 2。';filterNode(scope,'number').focus();return;}
   if((timeFrom&&!dateFrom)||(timeTo&&!dateTo)){err.textContent='有填時間時，也需要填同一側的日期。';return;}
   if(from&&to&&(dateFrom+' '+(timeFrom||'00:00'))>(dateTo+' '+(timeTo||'23:59'))){err.textContent='起始時間不能晚於結束時間。';return;}
-  err.textContent='';filterData[scope]={id,action,dateBy,from,to,category};
-  const n=[id,action,from||to,category].filter(Boolean).length;
+  err.textContent='';filterData[scope]={id,action,dateBy,from,to,...(scope==='archive'?{category,handler}:{})};
+  const n=[id,action,from||to,category.length,handler.length].filter(Boolean).length;
+  if(scope==='archive'&&(from||to))$('historyRange').value='all';
   filterNode(scope,'summary').textContent=n?' · '+n+' 項已套用':'';
   filterNode(scope,'filters').open=false;filterNode(scope,'filters').querySelector('summary').focus({preventScroll:true});
   if(scope==='active'){leaveDrawerForSearch();kickWorkSearch();}else loadHistory();
  };
- filterNode(scope,'clear').onclick=()=>{resetFilterForm(scope);if(scope==='active')kickWorkSearch();else loadHistory();};
+ filterNode(scope,'clear').onclick=()=>{resetFilterForm(scope);if(scope==='active')kickWorkSearch();else{$('historyRange').value='all';loadHistory();}};
+ if(scope==='archive')filterNode(scope,'form').addEventListener('change',updateArchivePickCounts);
 }
 function resetFilterForm(scope){
  filterData[scope]={};
@@ -44,7 +68,11 @@ function resetFilterForm(scope){
  filterNode(scope,'summary').textContent='';filterNode(scope,'error').textContent='';filterNode(scope,'filters').open=false;
 }
 function addAdvancedParams(params,scope){
- const f=filterData[scope];for(const [k,v] of Object.entries(f))if(v&&!(k==='dateBy'&&!f.from&&!f.to))params.set(k,v);
+ const f=filterData[scope];
+ for(const [k,v] of Object.entries(f)){
+  if(Array.isArray(v)){for(const value of v)params.append(k,value);}
+  else if(v&&!(k==='dateBy'&&!f.from&&!f.to))params.set(k,v);
+ }
 }
 let workHits=[],workRevision=0,workTimer,workLoading=false,workError='',workMore=false,workOffset=0,workTotal=0;
 function hasWorkQuery(){

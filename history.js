@@ -2,7 +2,8 @@
 const appearanceKey='sgut-board-appearance-v1';
 let settings={theme:'mist',history:'collapsed'};
 try{const saved=JSON.parse(localStorage.getItem(appearanceKey)||'{}');if(['mist','paper','sage'].includes(saved.theme))settings.theme=saved.theme;if(['collapsed','expanded','hidden'].includes(saved.history))settings.history=saved.history;}catch{}
-let historyItems=[],historyToken=0,historyMore=false,historyOffset=0,historyTimer,historyIdentity=null;
+let historyItems=[],historyToken=0,historyMore=false,historyOffset=0,historyTimer,historyIdentity=null,historyKey='';
+let archivePeopleIdentity=null,archivePeopleLoaded=0,archivePeopleRequest=0;
 function applyBoardTheme(theme){
  settings.theme=theme;document.documentElement.dataset.boardTheme=theme;$('boardTheme').value=theme;
 }
@@ -15,10 +16,45 @@ function setHistoryDefault(){
  if(panel.open&&user)loadHistory();
 }
 function resetHistoryView(){
- historyIdentity=user;++historyToken;clearTimeout(historyTimer);historyItems=[];historyMore=false;historyOffset=0;
+ historyIdentity=user;++historyToken;clearTimeout(historyTimer);historyItems=[];historyMore=false;historyOffset=0;historyKey='';
+ resetArchivePeople();
  resetFilterForm('archive');$('historyQuery').value='';$('historyRange').value='all';$('historySort').value='recent';
- $('historyMeta').textContent='';$('historyList').replaceChildren();$('historyMore').hidden=true;setHistoryDefault();
+ $('historyScope').hidden=true;$('historyMeta').textContent='';$('historyList').replaceChildren();$('historyMore').hidden=true;setHistoryDefault();
 }
+function resetArchivePeople(){
+ archivePeopleIdentity=null;archivePeopleLoaded=0;++archivePeopleRequest;
+ $('archiveHandlersChoices').replaceChildren();
+ $('archiveHandlersStatus').textContent='展開後載入名單。';$('archiveHandlersRetry').hidden=true;
+}
+async function loadArchivePeople(force=false){
+ if(!user)return;
+ const identity=user,now=Date.now();
+ if(!force&&archivePeopleIdentity===identity&&now-archivePeopleLoaded<60000)return;
+ archivePeopleIdentity=identity;archivePeopleLoaded=now;const token=++archivePeopleRequest;
+ const choices=$('archiveHandlersChoices'),status=$('archiveHandlersStatus'),retry=$('archiveHandlersRetry');
+ status.textContent='正在載入處理人…';retry.hidden=true;
+ try{
+  const data=await api('tickets/history?options=handlers');
+  if(user!==identity||token!==archivePeopleRequest)return;
+  if(!Array.isArray(data.handlers))throw new Error('處理人名單暫不可用。');
+  const selected=new Set([...choices.querySelectorAll('input:checked')].map(x=>x.value)),seen=new Set();
+  const focused=choices.contains(document.activeElement)?document.activeElement.value:null;
+  const rows=[];
+  for(const person of data.handlers){
+   if(!person||typeof person.label!=='string'||typeof person.id!=='string'||seen.has(person.id))continue;
+   seen.add(person.id);
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='checkbox';input.name='archiveHandler';input.value=person.id;input.checked=selected.has(person.id);
+   label.append(input,document.createTextNode(person.label));rows.push(label);
+  }
+  choices.replaceChildren(...rows);
+  status.textContent=rows.length?'':'目前可查看的歷史工單沒有已確認的處理人。';
+  if(focused)(rows.map(x=>x.firstElementChild).find(x=>x.value===focused)||$('archive-picker-handler').querySelector('summary')).focus({preventScroll:true});
+  updateArchivePickCounts();
+ }catch(e){if(user===identity&&token===archivePeopleRequest){archivePeopleLoaded=0;status.textContent='處理人名單暫時載入失敗。';retry.hidden=false;}}
+}
+$('archive-picker-handler').addEventListener('toggle',()=>{if($('archive-picker-handler').open)void loadArchivePeople();});
+$('archiveHandlersRetry').onclick=()=>void loadArchivePeople(true);
 function historyLabel(t){
  return t.closedAt?'結案 '+t.closedAt.slice(0,10):'結案日期未記錄';
 }
@@ -35,9 +71,13 @@ async function loadHistory(append=false){
  clearTimeout(historyTimer);
  const token=++historyToken,identity=user,params=new URLSearchParams({
   q:$('historyQuery').value,range:$('historyRange').value,sort:$('historySort').value,offset:String(append?historyOffset:0)});
- if(role!=='staff'&&$('managerStaff').value)params.set('owner',$('managerStaff').value);
- if($('categoryFilter').value)params.set('category',$('categoryFilter').value);
+ const owner=role==='staff'?'':$('managerStaff').value;
+ if(owner)params.set('owner',owner);
+ const scopeHint=$('historyScope');scopeHint.hidden=!owner;scopeHint.textContent=owner?'工作台視角：'+($('managerStaff').selectedOptions[0]?.textContent||'指定人員')+'（主責）':'';
  addAdvancedParams(params,'archive');
+ const key=new URLSearchParams(params);key.delete('offset');const signature=key.toString();
+ if(!append&&historyKey!==signature){historyItems=[];historyMore=false;historyOffset=0;historyIdentity=null;$('historyList').replaceChildren();$('historyMore').hidden=true;}
+ historyKey=signature;
  const more=$('historyMore');more.disabled=true;$('historyMeta').textContent='正在查找歷史交辦…';
  try{const r=await api('tickets/history?'+params);if(token!==historyToken||user!==identity)return;
   historyIdentity=identity;historyItems=append?[...historyItems,...r.tickets.filter(t=>!historyItems.some(old=>old.id===t.id))]:r.tickets;historyMore=r.more;historyOffset=r.next;showHistory();
@@ -67,7 +107,18 @@ $('historyQuery').oninput=()=>{
  ++historyToken;clearTimeout(historyTimer);historyMore=false;$('historyMore').hidden=true;
  historyTimer=setTimeout(()=>loadHistory(),180);
 };
-$('historySort').onchange=$('historyRange').onchange=()=>loadHistory();
+$('historySort').onchange=()=>loadHistory();
+$('historyRange').onchange=()=>{
+ if($('historyRange').value!=='all'){
+  const f=filterData.archive;
+  delete f.from;delete f.to;f.dateBy='closed';
+  for(const k of ['fromDate','toDate','fromTime','toTime'])filterNode('archive',k).value='';
+  filterNode('archive','basis').value='closed';
+  const count=[f.id,f.action,f.category?.length,f.handler?.length].filter(Boolean).length;
+  filterNode('archive','summary').textContent=count?' · '+count+' 項已套用':'';
+ }
+ loadHistory();
+};
 $('historyMore').onclick=()=>loadHistory(true);
 $('historyList').onclick=e=>{
  if(user!==historyIdentity)return;

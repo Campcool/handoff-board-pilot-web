@@ -3,8 +3,8 @@
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://handoff-pilot-api.charmingchen.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102849">
-<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=20">
-<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=12" defer></script><script src="detail.js?v=8" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js?v=14" defer></script><script src="calendar.js?v=8" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
+<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=21">
+<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=12" defer></script><script src="detail.js?v=8" defer></script><script src="filter-panel.js?v=2" defer></script><script src="history.js?v=2" defer></script><script src="schedules.js?v=14" defer></script><script src="calendar.js?v=8" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="sgut-app-192.png"><meta name="theme-color" content="#102849">
 </head>
 <body>
@@ -80,7 +80,7 @@
         <label class="sr-only" for="historyQuery">搜尋歷史交辦</label><input id="historyQuery" type="search" maxlength="80" placeholder="搜單號、標題、承辦或舊備註">
         <div class="history-filters"><div><label for="historyRange">結案日期捷徑</label><select id="historyRange"><option value="all">不限日期</option><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></div>
         <div><label for="historySort">排序</label><select id="historySort"><option value="recent">最近結案</option><option value="old">最早結案</option><option value="due">完成期限由近到遠</option><option value="number">工單編號由新到舊</option></select></div></div>
-        <div id="archiveAdvanced" class="advanced-slot"></div><p id="historyMeta" class="muted" role="status"></p><div id="historyList"></div>
+        <div id="archiveAdvanced" class="advanced-slot"></div><p id="historyScope" class="muted history-scope" hidden></p><p id="historyMeta" class="muted" role="status"></p><div id="historyList"></div>
         <button id="historyMore" class="secondary" type="button" hidden>再看更多</button>
       </div>
     </details>
@@ -104,11 +104,10 @@
   </section>
   <section id="schedulePage" class="queue schedule-page" aria-labelledby="scheduleTitle" hidden>
     <div class="listhead"><div><h1 id="scheduleTitle" tabindex="-1">定期交辦維護</h1><p>維護巡檢、保養、祭祀和續約的開單規則。台北時間。</p></div><button type="button" id="scheduleAdd" class="primary">新增排程</button></div>
-    <p class="read-only">驗收版會在工作台開啟或更新時檢查到期排程，也可手動檢查。尚未啟用無人登入時的背景開單或公司郵件。</p>
+    <p class="read-only">工作台開啟或更新時會檢查到期排程，也可手動檢查。尚未啟用無人登入時的背景開單或公司郵件。</p>
     <div class="buttonrow schedule-tools"><div><label for="scheduleView">檢視方式</label><select id="scheduleView"><option value="category">依業務大項</option><option value="frequency">依執行頻率</option><option value="calendar">未來 30 天</option></select></div><button type="button" class="secondary" id="scheduleRun">立即檢查開單</button></div>
     <p class="error" id="scheduleError" role="alert"></p><p id="scheduleStatus" role="status"></p><div id="scheduleList"></div>
   </section>
-  <footer>交辦通驗收版 <span>僅限測試資料</span></footer>
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
