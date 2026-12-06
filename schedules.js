@@ -45,7 +45,13 @@ async function loadDailyPage(row){
   const focus=pane.contains(document.activeElement)?document.activeElement.dataset.key:null;
   const buttons=r.rows.map(t=>{
    const text=key==='appointments'?t.appointment.slice(11)+' · '+t.owner:t.status==='new'?'待接單':t.status==='review'?'待驗收':t.status==='done'?'今日結案':t.reported?'已回報':'待回報';
-   const button=dailyButton(t.id+' · '+t.title+' · '+text,()=>openDailyTicket(t.id,t.status==='done'));button.dataset.key=t.id;return button;
+   const button=dailyButton(t.title,()=>openDailyTicket(t.id,t.status==='done'));
+   button.className='report-case-line';
+   const title=document.createElement('strong'),meta=document.createElement('span');
+   title.textContent=t.title;
+   meta.textContent=[typeof t.category==='string'?SGUT_CATEGORIES.label(t.category):'',text].filter(Boolean).join(' · ');
+   button.replaceChildren(title,meta);
+   button.dataset.key=t.id;return button;
   });
   function page(label,delta){const btn=dailyButton(label,()=>{row.offset+=delta;loadDailyPage(row);});btn.dataset.key=label;buttons.push(btn);}
   if(row.offset)page('上一頁',-20);if(r.more)page('下一頁',20);
@@ -96,9 +102,6 @@ function renderReportSummary(row,person,entries){
  }
  if(entries.some(([, ,v])=>v===null))metrics.append(el('span','report-compact-missing','部分統計暫缺'));
  summary.replaceChildren(name,metrics);
- let breakdown=row.querySelector('.report-full-breakdown');
- if(!breakdown){breakdown=el('p','report-full-breakdown');summary.after(breakdown);}
- breakdown.textContent=entries.map(([,label,v])=>label+' '+(v??'—')).join('　');
 }
 function syncPersonReport(visible,groups,active,idle,fold){
  const focused=document.activeElement,focusedRow=focused?.closest('.report-person');
