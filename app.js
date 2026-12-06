@@ -45,7 +45,7 @@ async function api(path,data){
  }catch(e){if(e.status)throw e;throw Error(e.name==='AbortError'?'等待逾時，稍後可重試。':'目前無法連線，請確認網路後再試。');}
  finally{clearTimeout(timeout);}
 }
-let assignmentDefaults={};
+let assignmentDefaults={},assignmentDefaultsAvailable=true;
 function makeAssignmentPicker(categoryId,ownerId,detailsId,hintId){
  const category=$(categoryId),owner=$(ownerId),details=$(detailsId),hint=$(hintId);
  let selected=[],ownerOverridden=false,assistOverridden=false;
@@ -57,9 +57,13 @@ function makeAssignmentPicker(categoryId,ownerId,detailsId,hintId){
  }
  function apply(){
   const rule=Object.hasOwn(assignmentDefaults,category.value)?assignmentDefaults[category.value]:null;
-  if(!ownerOverridden)owner.value=rule?.primary?.id||'';
-  if(!assistOverridden)selected=rule?.assist?.map(p=>p.id)||[];
-  hint.textContent=rule?.unassignedLabel?'預設主責 '+rule.unassignedLabel+' 的帳號尚未建立，請先手選承辦人。':'';
+  const ownerAvailable=!!rule?.primary?.id&&Array.from(owner.options).some(o=>o.value===rule.primary.id);
+  if(!ownerOverridden)owner.value=ownerAvailable?rule.primary.id:'';
+  if(!assistOverridden)selected=(rule?.assist||[]).map(p=>p.id).filter(id=>staff.some(person=>person.id===id));
+  const missing=rule?.unassignedLabel||(!ownerAvailable?rule?.primary?.label:'');
+  hint.textContent=!category.value?'選擇分類後，會帶入可用的預設主責與協辦。':
+   !assignmentDefaultsAvailable?'暫時讀不到派單預設，請手動選擇主責與協辦。':
+   missing?'預設主責 '+missing+' 不在可派單名單，請手動選擇。':'';
   hint.hidden=!hint.textContent;draw();
  }
  category.addEventListener('change',()=>{ownerOverridden=assistOverridden=false;apply();});
@@ -132,14 +136,16 @@ $('queueReset').onclick=()=>{
 };
 function render(){
  const v=modes[role],today=day(),nowTime=SGUT_CYCLE.time(new Date());
- $('heroRole').textContent=v.role;$('heroTitle').textContent=v.title;$('heroText').textContent=v.sub;
+ const date=$('commandDate');if(date.dateTime!==today){date.dateTime=today;date.textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'long',day:'numeric',weekday:'short'}).format(new Date(today+'T04:00:00Z')).replace('（','・').replace('）','');}
+ $('heroRole').textContent=v.role;$('heroTitle').textContent=role==='staff'?v.title:'今日指揮台';
  $('actions').hidden=!['dispatch','lead'].includes(role);$('assigneeHint').hidden=!['dispatch','lead'].includes(role)||staff.length>0;
  $('camera').disabled=$('text').disabled=!staff.length;$('filters').hidden=role==='staff';
  $('personalReminderSettings').hidden=!['staff','dispatch','reviewer'].includes(role);
  $('metrics').classList.toggle('metrics-staff',role==='staff');
  const focus=document.activeElement,metricKey=focus?.closest('#metrics [data-filter]')?.dataset.filter,chipKey=focus?.closest('#statusFilters [data-filter]')?.dataset.filter,cardKey=focus?.closest('#list [data-id]')?.dataset.id;
  renderReport(today);
- const liveMetrics=v.metrics.filter(k=>dailyTotals?.[k]>0),metrics=$('metrics');
+ const liveMetrics=[...new Set(['late','soon',...v.metrics])].filter(k=>dailyTotals?.[k]>0),metrics=$('metrics');
+ $('commandQuiet').hidden=!dailyTotals||liveMetrics.length>0;
  metrics.hidden=!liveMetrics.length;metrics.dataset.count=String(liveMetrics.length);
  metrics.innerHTML=liveMetrics.map(k=>'<button type="button" class="metric" data-filter="'+k+'" aria-pressed="'+(k===filter)+'"><strong>'+dailyTotals[k]+'</strong><span>'+labels[k]+'</span></button>').join('');
  const isQuery=hasWorkQuery(),drawers=!isQuery&&(filter==='all'||!!drawerOpen),plan=drawersFor(role,dailyTotals);
@@ -169,7 +175,16 @@ $('boardTab').onclick=()=>{showSchedules(false);render();};
 function leaveDrawerForSearch(){if(drawerOpen){drawerOpen='';filter='all';}}
 $('search').oninput=()=>{leaveDrawerForSearch();kickWorkSearch(200);};$('managerStaff').onchange=$('categoryFilter').onchange=()=>{kickWorkSearch();invalidateHistory();};
 function selectFilter(e){const b=e.target.closest('[data-filter]');if(!b)return;drawerOpen='';filter=filter===b.dataset.filter?'all':b.dataset.filter;kickWorkSearch();}
-$('metrics').onclick=$('statusFilters').onclick=selectFilter;
+$('statusFilters').onclick=selectFilter;
+$('metrics').onclick=e=>{
+ const b=e.target.closest('[data-filter]');if(!b)return;
+ const replaced=hasWorkQuery();drawerOpen='';filter=b.dataset.filter;
+ $('search').value='';resetWorkSearch();kickWorkSearch();
+ // Counts are scoped by person and category, not by old keywords or advanced filters.
+ const title=$('listTitle');
+ title.focus({preventScroll:true});title.scrollIntoView({block:'start',behavior:'instant'});
+ if(replaced)toast('已改用指揮台篩選，保留目前的人員與分類。');
+};
 async function refreshBoard(manual=false){
  if(!user||updating||refresher||document.querySelector('dialog[open]'))return;
  const identity=user,rev=listRevision;const button=$('refresh');
