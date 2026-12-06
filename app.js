@@ -65,10 +65,11 @@ function makeAssignmentPicker(categoryId,ownerId,detailsId,hintId){
   const missing=rule?.unassignedLabel||(!ownerAvailable?rule?.primary?.label:'');
   hint.textContent=!category.value?'選擇分類後，會帶入可用的預設主責與協辦。':
    !assignmentDefaultsAvailable?'暫時讀不到派單預設，請手動選擇主責與協辦。':
+   (ownerOverridden||assistOverridden)?'已保留手動調整的分工。':
    missing?'預設主責 '+missing+' 不在可派單名單，請手動選擇。':'';
   hint.hidden=!hint.textContent;draw();
  }
- category.addEventListener('change',()=>{ownerOverridden=assistOverridden=false;apply();});
+ category.addEventListener('change',apply);
  owner.addEventListener('change',()=>{ownerOverridden=true;selected=read();draw();});
  details.addEventListener('change',e=>{
   if(e.target.type!=='checkbox')return;

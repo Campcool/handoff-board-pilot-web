@@ -138,9 +138,10 @@ function detail(){
  if(staffWorking)special.push(specialRow('mode:block','標記卡關','讓主管知道你遇到什麼、需要誰協助。','flag','amber'));
  if((policy?policy.return:verify)&&t.status==='review')special.push(specialRow('mode:return','退回補件','說明要補什麼，工單會回到承辦人手上。','reply','amber'));
  const specialControl=special.length?'<details class="ticket-special"><summary><span class="special-dots" aria-hidden="true">···</span>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>':'';
- const stateStrip=staffUser&&t.status==='new'?'<p class="ticket-next-hint">先接單，再回報進度或送驗收。</p>':'';
+ const stateStrip=staffUser&&t.status==='new'?'<p class="ticket-next-hint">先接單，再回報進度或'+(policy?.direct?'直接結案':'送驗收')+'。</p>':'';
  const pending=t.change?'<div class="ticket-state"><div><strong>待確認：'+pendingLabel(t)+'</strong><p class="ticket-request-value">'+esc(t.change.label||t.change.appointment||t.change.due)+'</p><p class="ticket-request-note">'+esc(t.change.note)+'</p></div>'+
   (staffWorking&&t.change.type==='transfer'?'<p id="transferReviewHint">改派審核中，目前仍由你承辦，可繼續備註。審核完成後，由當時的承辦人送驗收。</p>':'')+
+  (t.change&&(policy?.complete||verify)&&['active','blocked','review'].includes(t.status)?'<p>這項異動確認後，才可以結案。</p>':'')+
   (admin?'<div class="buttonrow">'+coreButton('confirm:approve','同意',editMode||confirming?'main':'key')+detailsButton('confirm:decline','退回')+'</div>':'')+'</div>':'';
  let editor='';
  if(editMode){
@@ -169,7 +170,7 @@ function detail(){
    const reason=['appointment','transfer','return','reschedule'].includes(editMode);
    const min=['note','appointment','transfer'].includes(editMode);
    const prompts={complete:'例如：更換完成，現場已確認。',supplement:'例如：已現場比對，補上完工照片。',note:'例如：已完成哪一步，接下來要做什麼？',appointment:'例如：需等廠商到場，改約下午。',transfer:'說明為什麼改派，以及要交接的事。',review:'寫下完成項目與驗收時要確認的地方。',return:'寫下缺少的資料或要重做的項目。',block:'寫下卡在哪裡、需要誰協助。',reschedule:'說明要改期限的原因。'};
-   fields+='<label for="progress">'+(reason?'原因與說明':editMode==='review'?'完工說明':editMode==='supplement'?'驗收補充說明':editMode==='complete'?'結案說明（選填）':editMode==='block'?'卡關原因':'這次的進度')+'</label><textarea id="progress" rows="4" maxlength="240" placeholder="'+esc(prompts[editMode]||'')+'"'+(min?' aria-describedby="detailMin"':'')+'></textarea><div class="detail-input-guide"><span id="detailMin">'+(min?'至少 5 個字':'')+'</span><span id="detailCount">0 / 240</span></div>';
+   fields+='<label for="progress">'+(reason?'原因與說明':editMode==='review'?'完工說明':editMode==='supplement'?'驗收補充說明':editMode==='complete'?'結案說明（選填）':editMode==='block'?'卡關原因':'這次的進度')+'</label><textarea id="progress" rows="4" maxlength="240" placeholder="'+esc(prompts[editMode]||'')+'"'+(min?' aria-describedby="detailMin"':'')+'></textarea><div class="detail-input-guide"><span id="detailMin">'+(min?'至少 5 個字，不含空白':'')+'</span><span id="detailCount">0 / 240</span></div>';
    if(completionDraft)fields+=completionControls;
   }
   if(title)editor='<section class="ticket-editor" aria-label="'+esc(title)+'" tabindex="-1"><h3>'+esc(title)+'</h3><p class="muted">'+esc(hint)+'</p>'+fields+'<div class="ticket-submit-row">'+coreButton(editMode,submit,editMode==='return'?'caution':'key')+detailsButton('cancel','取消')+'</div></section>';
@@ -184,7 +185,8 @@ function detail(){
  }
  const original=t.hasPhoto?'<details class="detail-fold"><summary>派單照片</summary><img class="detailpic" alt="派單照片" data-media="'+esc(photoUrl(t))+'"></details>':'';
  const source=src?'<details class="detail-fold"><summary>排程來源</summary><div class="detail-fold-body"><p>定期開單：'+esc(src.openAt)+'</p>'+(src.checklist?'<p class="schedule-note">'+esc(src.checklist)+'</p>':'')+(src.checkId?'<p>原檢查表：'+esc(src.checkId)+'</p>':'')+(src.checkUrl?.startsWith('https://')?'<a href="'+esc(src.checkUrl)+'" target="_blank" rel="noopener noreferrer">開啟原檢查表</a>':'')+'</div></details>':'';
- const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p><time>'+esc(x.time)+(x.actorLabel?' · '+esc(x.actorLabel):'')+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time>'+(x.evidence?'<details class="detail-evidence"><summary>查看這次回報的照片</summary><img loading="lazy" class="detailpic" alt="回報照片" data-media="'+esc(photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence)))+'"></details>':'')+'</li>';
+ const mediaLabel=x=>x.kind==='supplement'?'驗收補充照片':x.kind==='close'?'驗收照片':x.kind==='complete'?'結案照片':x.kind==='review'?'送驗收照片':'回報照片';
+ const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p><time>'+esc(x.time)+(x.actorLabel?' · '+esc(x.actorLabel):'')+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time>'+(x.evidence?'<details class="detail-evidence"><summary>'+ (mediaLabel(x)==='回報照片'?'查看這次回報的照片':'查看'+mediaLabel(x))+'</summary><img loading="lazy" class="detailpic" alt="'+mediaLabel(x)+'" data-media="'+esc(photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence)))+'"></details>':'')+'</li>';
  const latest=logs[0],older=logs.slice(1);
  $('detail').classList.toggle('editing-ticket',Boolean(editor));
  $('taskRef').innerHTML=badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'');
@@ -198,7 +200,7 @@ function detail(){
  const overview=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+
   '<section class="detail-latest" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">最新進度</h3>'+
   (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+job+
-  (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':'')+(policy&&!policy.direct&&t.status==='review'&&!verify?'<p class="ticket-view-only">'+(staffUser?'已送驗收，不能自行結案。':t.reviewAccess.direct?'此視角無驗收權。':'這張工單需由主管或指定驗收人確認。')+'</p>':'')+
+  (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':user?.teamReview&&live&&role==='staff'&&!staffUser&&!collab&&!next&&!primary.length&&t.status!=='review'?'<p class="ticket-view-only">這張工單未指派給你，可查看目前進度。'+(!policy?.direct?'送驗收後可補充資料。':'')+'</p>':'')+(policy&&!policy.direct&&t.status==='review'&&!verify?'<p class="ticket-view-only">'+(staffUser?'已送驗收，不能自行結案。':t.reviewAccess.direct?'此視角無驗收權。':'這張工單需由主管或指定驗收人確認。')+'</p>':'')+
   (supplement?'<p class="ticket-supplement-reason"><strong>待補件</strong><br>'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
   pending+(next?'<div class="ticket-next" aria-label="建議的下一步">'+next+stateStrip+'</div>':'')+
   controls;
