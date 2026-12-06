@@ -81,7 +81,7 @@ function setStaff(){
  const old=$('managerStaff').value, previous=$('assignee').value;
  const options=staff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+(s.id===user?.id?'（我）':'')+'</option>').join('');
  $('assignee').innerHTML='<option value="">選擇承辦人</option>'+options;
- $('managerStaff').innerHTML='<option value="">全看｜全部人員</option>'+options;
+ $('managerStaff').innerHTML='<option value="">全看</option>'+options;
  if(staff.some(s=>s.id===old))$('managerStaff').value=old;
  if(staff.some(s=>s.id===previous))$('assignee').value=previous;
  dispatchAssignment.draw();
