@@ -4,28 +4,28 @@ let activation=fragment.get('activate')||'';
 const extensionHint=fragment.get('extension')||'';
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 let busy=false,lastInvite='';
-const pass=$('loginPass'),ext=$('loginExtension');
+const pass=$('loginPass');
 function clearDispatchReceipt(){
  $('recentDispatch').hidden=true;$('recentDispatch').textContent='';$('recentDispatch').onclick=null;$('toast').textContent='';
 }
 function entry(){
  clearDispatchReceipt();
- $('loginPanel').hidden=false;$('workspace').hidden=true;$('accountMenu').hidden=true;
+ $('workMast').hidden=true;$('loginPanel').hidden=false;$('workspace').hidden=true;$('accountMenu').hidden=true;
  $('loginError').textContent='';$('loginForm').reset();
  const first=!!activation;
- $('loginTitle').textContent=first?'設定自己的密碼':'交辦工作台';
- $('loginHint').textContent=first?'請輸入分機作初始密碼，再設定自己的新密碼。':'用分機和已設定的密碼登入，不需要 ChatGPT 或 GitHub 帳號。';
+ $('loginHint').hidden=!first;$('loginHint').textContent=first?'首次啟用：請輸入分機作初始密碼，再設定自己的新密碼。':'';
+ pass.type='password';$('togglePass').textContent='顯示';$('togglePass').setAttribute('aria-pressed','false');
+ pass.autocomplete=first?'one-time-code':'current-password';pass.inputMode=first?'numeric':'text';
  $('activateFields').hidden=!first;$('activateNewPass').required=first;$('activateConfirm').required=first;
  $('loginPassLabel').textContent=first?'初始密碼（分機）':'密碼';
  $('loginNext').textContent=first?'設定並登入':'登入';
- if(first&&/^\d{4,8}$/.test(extensionHint))ext.value=extensionHint;
 }
 async function openBoard(u){
  clearDispatchReceipt();nextScheduleSync=0;
  const r=await fetchBoard(true,u.role);
  user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':'staff';
  showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
- $('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
+ $('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
  $('manage').hidden=u.role!=='admin';document.querySelector('.tabs').hidden=u.role!=='admin';
  resetHistoryView();resetPersonalReminders();if(u.role==='staff')loadPersonalReminders(true);
  render();afterFlowBoard(u);$('workspace').focus({preventScroll:true});
@@ -42,13 +42,13 @@ $('togglePass').onclick=()=>{
 };
 $('loginForm').onsubmit=async e=>{
  e.preventDefault();if(busy)return;
- const extension=ext.value.trim(),password=$('activateNewPass').value;
+ const extension=extensionHint,password=$('activateNewPass').value;
  const report=t=>{$('loginError').textContent=t;};
- if(!/^\d{4,8}$/.test(extension)){report('請輸入完整分機。');ext.focus();return;}
+ if(activation&&!/^\d{4,8}$/.test(extension)){report('啟用連結不完整，請向管理員索取新連結。');return;}
  if(activation&&password!==$('activateConfirm').value){report('兩次輸入的新密碼不一致。');return;}
  busy=true;$('loginNext').disabled=true;report('');
  try{
-  const r=activation?await api('activate',{extension,initialPassword:pass.value,password,token:activation}):await api('login',{extension,password:pass.value});
+  const r=activation?await api('activate',{extension,initialPassword:pass.value,password,token:activation}):await api('login',{password:pass.value});
   setFlowToken(r.token);activation='';pass.value='';$('activateNewPass').value='';$('activateConfirm').value='';
   await openBoard(r.user);
  }catch(e){report(e.message);}
@@ -69,7 +69,7 @@ $('pwForm').onsubmit=async e=>{
 $('logout').onclick=async()=>{
  if(busy)return;busy=true;$('logout').disabled=true;
  try{await api('logout',{});}catch{}
- finally{setFlowToken('');removeBoard();entry();busy=false;$('logout').disabled=false;ext.focus();}
+ finally{setFlowToken('');removeBoard();entry();busy=false;$('logout').disabled=false;pass.focus();}
 };
 async function listAccounts(){
  const r=await api('accounts');

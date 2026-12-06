@@ -118,3 +118,5 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem;color
 .push-panel p{margin:.35rem 0;font-size:.9rem}
 .push-panel .buttonrow{margin:.55rem 0 .2rem}
 .ticket-notice:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+
+#workMast[hidden]{display:none}.login{max-width:420px;margin-top:clamp(2.75rem,11vh,7rem)}.login-head{text-align:center;margin-bottom:1.6rem}.login-head h1{color:#112d54;letter-spacing:-.045em}.flow-login-mark{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#e7f0ff;color:#1653a6}.flow-login-mark svg{width:34px;height:34px}.login .submit{width:100%;min-height:48px}.login>p.muted{text-align:center}
