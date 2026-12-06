@@ -105,11 +105,11 @@ function detail(){
  const special=[];
  if(staffUser&&t.appointment&&live)special.push(detailsButton('special:reminder','提醒設定'));
  if(editable&&transferable(t))special.push(detailsButton('mode:transfer','修改處理人'));
- special.push(detailsButton('mode:marker','案件顏色'));
+ if(role!=='manager')special.push(detailsButton('mode:marker','案件顏色'));
  if(editable&&admin&&role==='dispatch')special.push(detailsButton('mode:categorize','調整分類'));
  if(staffWorking){special.push(detailsButton('mode:block','標記卡關'));if(!t.change)special.push(detailsButton('mode:reschedule','變更完成期限'));}
  if(verify&&t.status==='review')special.push(detailsButton('mode:return','退回補件'));
- const specialControl='<details class="ticket-special"><summary>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>';
+ const specialControl=special.length?'<details class="ticket-special"><summary>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>':'';
  const stateStrip=staffUser&&t.status==='new'?'<p class="ticket-next-hint">先接單，再回報進度或送驗收。</p>':'';
  const pending=t.change?'<div class="ticket-state"><div><strong>待審'+pendingLabel(t)+'</strong><div>'+esc(t.change.label||t.change.appointment||t.change.due)+'｜'+esc(t.change.note)+'</div></div>'+
   (staffWorking&&t.change.type==='transfer'?'<p id="transferReviewHint">改派審核中，目前仍由你承辦，可繼續備註。審核完成後，由當時的承辦人送驗收。</p>':'')+

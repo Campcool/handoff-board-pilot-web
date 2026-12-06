@@ -47,7 +47,7 @@ $('loginForm').onsubmit=async e=>{
  e.preventDefault();if(busy)return;
  const extension=extensionHint,password=$('activateNewPass').value;
  const report=t=>{$('loginError').textContent=t;};
- if(activation&&!/^\d{4,8}$/.test(extension)){report('啟用連結不完整，請向管理員索取新連結。');return;}
+ if(activation&&!/^\d{3,8}$/.test(extension)){report('啟用連結不完整，請向管理員索取新連結。');return;}
  if(activation&&password!==$('activateConfirm').value){report('兩次輸入的新密碼不一致。');return;}
  busy=true;$('loginNext').disabled=true;report('');
  try{
