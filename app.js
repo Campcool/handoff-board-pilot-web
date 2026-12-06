@@ -90,6 +90,7 @@ const action=(key,label,style='secondary')=>'<button type="button" data-step="'+
 function setBoardData(r){
  listRevision++;tasks=r.tickets;if(r.staff){staff=r.staff;setStaff();}
  if(user&&usesWorkSearch())kickWorkSearch(120);
+ if(user&&!$('calendarPage').hidden)refreshCalendarWhenVisible();
  lastSync=new Date().toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});
 }
 function showSync(msg){$('sync').textContent=msg;$('sync').hidden=!msg;}
@@ -132,7 +133,6 @@ $('queueReset').onclick=()=>{
 function render(){
  const v=modes[role],today=day(),nowTime=SGUT_CYCLE.time(new Date());
  $('heroRole').textContent=v.role;$('heroTitle').textContent=v.title;$('heroText').textContent=v.sub;
- $('boardTab').setAttribute('aria-pressed',String($('schedulePage').hidden));
  $('actions').hidden=!['dispatch','lead'].includes(role);$('assigneeHint').hidden=!['dispatch','lead'].includes(role)||staff.length>0;
  $('camera').disabled=$('text').disabled=!staff.length;$('filters').hidden=role==='staff';
  $('personalReminderSettings').hidden=!['staff','dispatch','reviewer'].includes(role);

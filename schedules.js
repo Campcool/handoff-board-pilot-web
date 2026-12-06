@@ -96,11 +96,7 @@ let scheduleRows=[],scheduleEdit=null,scheduleBusy=false;
 const scheduleAssignment=makeAssignmentPicker('scheduleCategory','scheduleOwner','scheduleAssist','scheduleAssignmentHint');
 const kinds=SGUT_CYCLE.names;
 $('scheduleKind').innerHTML='<option value="">選擇頻率</option>'+Object.entries(kinds).map(([id,label])=>'<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');
-function showSchedules(show){
- $('schedulePage').hidden=!show;$('normalBoard').hidden=show;$('workHero').hidden=show;
- $('openSchedules').setAttribute('aria-pressed',String(show));
- $('boardTab').setAttribute('aria-pressed',String(!show));
-}
+function showSchedules(show){showBoardPage(show?'schedule':'work');}
 $('openSchedules').onclick=()=>{
  if(user?.role!=='admin')return;
  showSchedules(true);$('scheduleTitle').focus();loadSchedules();

@@ -27,12 +27,12 @@ async function openBoard(u){
  user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':u.role==='reviewer'?'reviewer':'staff';
  showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
  $('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
- $('manage').hidden=u.role!=='admin';document.querySelector('.tabs').hidden=u.role!=='admin';
+ $('manage').hidden=u.role!=='admin';$('openSchedules').hidden=u.role!=='admin';resetCalendar();
  resetHistoryView();resetPersonalReminders();if(['staff','admin','reviewer'].includes(u.role))loadPersonalReminders(true);
  render();afterFlowBoard(u);$('workspace').focus({preventScroll:true});
 }
 function removeBoard(){
- clearDispatchReceipt();
+ clearDispatchReceipt();resetCalendar();
  tasks=[];staff=[];current='';clearPhoto();user=null;resetWorkSearch();resetHistoryView();resetPersonalReminders();clearFilters();$('list').replaceChildren();$('detailBody').replaceChildren();
  for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close();
 }
