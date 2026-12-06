@@ -158,16 +158,20 @@ function render(){
  $('statusFilters').hidden=drawers;
  const rows=workHits;
  $('listTitle').textContent=drawers?'待辦工單':filter==='all'?'搜尋結果':labels[filter]+'工單';
- $('listOrder').hidden=!drawers||!plan.length;
- $('listOrder').textContent='點分類展開，再點一次就收起。';
- $('listMeta').textContent=drawers?(dailyTotals?(plan.length?'':'目前沒有待辦工單。'):(dailyError?'暫時讀不到工單分類，可重新整理。':'正在讀取工單分類…')):(workLoading?'正在篩選待辦…':workError||('符合 '+workTotal+' 筆，已顯示 '+rows.length+' 筆'));
+ $('listTitle').classList.toggle('sr-only',drawers);
+ $('listMeta').textContent=drawers?'':(workLoading?'正在搜尋…':workError?'暫時無法載入結果':workTotal?'顯示 '+rows.length+'／'+workTotal+' 筆':'');
+ const noQueue=$('queueNotice');noQueue.hidden=!drawers||plan.length>0;
+ if(!noQueue.hidden){
+  const empty=dailyTotals?['目前沒有待辦工單','已結案的案件可切到「歷史速查」。']:dailyError?['暫時讀不到待辦','可以按右上角的更新圖示再試一次。']:['正在讀取待辦',''];
+  noQueue.innerHTML='<strong>'+empty[0]+'</strong>'+(empty[1]?'<p>'+empty[1]+'</p>':'');
+ }
  $('queueReadout').textContent=drawers&&drawerOpen?(workLoading?'讀取工單…':workError||('已顯示 '+rows.length+'／'+workTotal+' 件')):'';
  $('workMore').hidden=!workMore;
  $('list').innerHTML=rows.length?rows.map(t=>{
   const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':needsSupplement(t)?'開啟並補件':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):role==='reviewer'&&t.status==='review'?'查看驗收':isCollaborator(t)?'開啟協辦工單':'看工單';
   const guided=mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review')||!mine&&role==='reviewer'&&t.status==='review';
-  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardtop"><span class="ticket">'+esc(t.id)+'</span><span class="case-states">'+badge(t.status)+(needsSupplement(t)?' '+badge('supplement','待補件'):'')+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><div class="cardmeta"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span>主責 '+esc(t.owner)+'</span>'+(t.collaborators?.length?'<span>協辦 '+esc(t.collaborators.map(p=>p.label).join('、'))+'</span>':'')+'<span class="sep">·</span><span>到期 '+esc(t.due)+'</span>'+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+(t.appointment?'<span>· 預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>· 有照片</span>':'')+'</div><p class="cardnote">'+esc(latest)+'</p><span class="card-action'+(guided?' card-next':'')+'">'+next+'</span></button>';
- }).join(''):workLoading?'':'<div class="empty"><h3>'+(!drawers?'沒有符合條件的工單':'這個分類目前沒有工單')+'</h3><p>'+(!drawers?'可調整搜尋或篩選條件。':'新的工單會自動出現在對應分類。')+'</p>'+(!drawers?'<button id="clearQuery" class="link" type="button">清除搜尋與篩選</button>':'')+'</div>';
+  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><div class="work-card-kicker"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span class="ticket sr-only">'+esc(t.id)+'</span><span class="case-states">'+(due?badge(due,due==='late'?'逾期':'今日到期')+' ':'')+badge(t.status)+(needsSupplement(t)?' '+badge('supplement','待補件'):'')+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardmeta"><span>主責 '+esc(t.owner)+'</span>'+(t.due?'<span>期限 '+esc(t.due)+'</span>':'')+(t.appointment?'<span>預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>有照片</span>':'')+'</div>'+(t.log?.length?'<p class="cardnote">'+esc(latest)+'</p>':'')+(guided?'<span class="card-action card-next">'+next+'</span>':'<span class="work-card-arrow" aria-hidden="true">›</span>')+'</button>';
+ }).join(''):workLoading?'':workError?'<div class="work-notice"><strong>暫時讀不到工單</strong><p>可重新整理後再試。</p></div>':'<div class="work-notice"><strong>'+(!drawers?'沒有符合條件的工單':'這個分類目前沒有工單')+'</strong><p>'+(!drawers?'可調整關鍵字或放寬條件。':'有新的工單時會顯示在這裡。')+'</p>'+(!drawers?'<button id="clearQuery" class="workspace-utility" type="button">清除搜尋與篩選</button>':'')+'</div>';
  if(metricKey||chipKey||cardKey){
   const target=metricKey?(Array.from($('metrics').children).find(b=>b.dataset.filter===metricKey)||Array.from($('statusFilters').children).find(b=>b.dataset.filter===metricKey)):chipKey?Array.from($('statusFilters').children).find(b=>b.dataset.filter===chipKey):Array.from($('list').children).find(b=>b.dataset.id===cardKey);
   (target||(!$('queueReset').hidden?$('queueReset'):$('search')))?.focus({preventScroll:true});
@@ -180,7 +184,7 @@ function selectFilter(e){const b=e.target.closest('[data-filter]');if(!b)return;
 $('statusFilters').onclick=selectFilter;
 $('metrics').onclick=e=>{
  const b=e.target.closest('[data-filter]');if(!b)return;
- const replaced=hasWorkQuery();drawerOpen='';filter=b.dataset.filter;
+ showWorkQueue(false);const replaced=hasWorkQuery();drawerOpen='';filter=b.dataset.filter;
  $('search').value='';resetWorkSearch();kickWorkSearch();
  // Counts are scoped by person and category, not by old keywords or advanced filters.
  const title=$('listTitle');
@@ -188,22 +192,25 @@ $('metrics').onclick=e=>{
  if(replaced)toast('已改用指揮台篩選，保留目前的人員與分類。');
 };
 async function refreshBoard(manual=false){
- if(!user||updating||refresher||document.querySelector('dialog[open]'))return;
+ if(!user||updating||document.querySelector('dialog[open]'))return;
+ if(refresher){if(manual)toast('資料正在更新。');return;}
  const identity=user,rev=listRevision;const button=$('refresh');
  if(['staff','admin','reviewer'].includes(user.role))loadPersonalReminders(manual);
- refresher=fetchBoard(manual);if(manual){button.setAttribute('aria-disabled','true');button.textContent='更新中…';}
+ refresher=fetchBoard(manual);if(manual){button.setAttribute('aria-disabled','true');$('refreshLabel').textContent='更新中…';button.dataset.loading='true';}
  try{
   const r=await refresher;if(user!==identity||updating||rev!==listRevision)return;
   if(document.querySelector('dialog[open]'))return;
   if(r.generated)toast('定期交辦已建立 '+r.generated+' 張工單。');
   if(manual||JSON.stringify(r.tickets)!==JSON.stringify(tasks)||JSON.stringify(r.staff)!==JSON.stringify(staff)){setBoardData(r);render();invalidateHistory();}
   else{dailyKey='';renderReport(day());}
+  if(manual){$('workUpdated').textContent='已更新 '+lastSync;$('workUpdated').hidden=false;}
   showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
  }catch(e){
   if(user!==identity)return;
   if(e.status===401){await expireSession();return;}
+  if(manual)$('workUpdated').hidden=true;
   showSync('暫時無法更新。下方是最後成功載入的資料，可按「重新整理」再試。');
- }finally{refresher=null;if(manual){button.removeAttribute('aria-disabled');button.textContent='重新整理';}}
+ }finally{refresher=null;if(manual){button.removeAttribute('aria-disabled');$('refreshLabel').textContent='重新整理';delete button.dataset.loading;}}
 }
 $('refresh').onclick=()=>refreshBoard(true);
 function clearPhoto(){
