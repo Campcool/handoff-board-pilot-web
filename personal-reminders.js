@@ -16,7 +16,7 @@ function showPersonalReminders(){
  box.hidden=false;
 }
 async function loadPersonalReminders(force=false){
- if(!user||user.role!=='staff'||loadingReminders||(!force&&Date.now()-reminderChecked<15_000))return;
+ if(!user||!['staff','admin'].includes(user.role)||loadingReminders||(!force&&Date.now()-reminderChecked<15_000))return;
  const currentUser=user,rev=reminderRevision,request=api('reminders');loadingReminders=request;
  try{const r=await request;if(user===currentUser&&rev===reminderRevision){reminderChecked=Date.now();reminderState=r;showPersonalReminders();}}
  catch(e){if(user===currentUser&&rev===reminderRevision){

@@ -27,7 +27,7 @@ async function openBoard(u){
  showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
  $('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
  $('manage').hidden=u.role!=='admin';document.querySelector('.tabs').hidden=u.role!=='admin';
- resetHistoryView();resetPersonalReminders();if(u.role==='staff')loadPersonalReminders(true);
+ resetHistoryView();resetPersonalReminders();if(['staff','admin'].includes(u.role))loadPersonalReminders(true);
  render();afterFlowBoard(u);$('workspace').focus({preventScroll:true});
 }
 function removeBoard(){
@@ -73,7 +73,7 @@ $('logout').onclick=async()=>{
 };
 async function listAccounts(){
  const r=await api('accounts');
- $('accountList').innerHTML=r.users.map(u=>'<div class="account-row"><div><strong>'+esc(u.label)+'</strong><small>'+(u.role==='manager'?'主管唯讀':'承辦同仁')+' · '+(u.ready?'已啟用':'待啟用')+'</small></div><button type="button" class="secondary" data-reset-user="'+esc(u.id)+'">'+(u.ready?'重置':'產生啟用連結')+'</button></div>').join('')||'<p class="muted">尚無其他帳號。</p>';
+ $('accountList').innerHTML=r.users.map(u=>'<div class="account-row"><div><strong>'+esc(u.label)+'</strong><small>'+(u.role==='lead'?'派單主管':u.role==='manager'?'主管唯讀':'承辦同仁')+' · '+(u.ready?'已啟用':'待啟用')+'</small></div><button type="button" class="secondary" data-reset-user="'+esc(u.id)+'">'+(u.ready?'重置':'產生啟用連結')+'</button></div>').join('')||'<p class="muted">尚無其他帳號。</p>';
 }
 $('manage').onclick=async()=>{
  const b=$('manage');b.disabled=true;

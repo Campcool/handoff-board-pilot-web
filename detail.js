@@ -78,7 +78,7 @@ function detail(){
  $('taskTitle').textContent=t.title;$('taskRef').textContent=t.id+' · 工單';
  $('detail').dataset.marker=detailColors.some(([key])=>key===t.marker)?t.marker:'';
  const src=t.schedule, due=deadline(t,day(),SGUT_CYCLE.time(new Date()));
- const live=t.status!=='done',editable=live&&role!=='manager',admin=['dispatch','lead'].includes(role),staffUser=role==='staff';
+ const live=t.status!=='done',editable=live&&role!=='manager',staffUser=actingAsAssignee(t),admin=!staffUser&&['dispatch','lead'].includes(role);
  const staffWorking=staffUser&&['active','blocked'].includes(t.status);
  const primary=[],choosing=!editMode&&!confirming;
  let next='';
@@ -100,7 +100,7 @@ function detail(){
  if(staffUser&&t.appointment&&live)special.push(detailsButton('special:reminder','提醒設定'));
  if(editable&&transferable(t))special.push(detailsButton('mode:transfer','修改處理人'));
  special.push(detailsButton('mode:marker','案件顏色'));
- if(editable&&role==='dispatch')special.push(detailsButton('mode:categorize','調整分類'));
+ if(editable&&admin&&role==='dispatch')special.push(detailsButton('mode:categorize','調整分類'));
  if(staffWorking){special.push(detailsButton('mode:block','標記卡關'));if(!t.change)special.push(detailsButton('mode:reschedule','變更完成期限'));}
  if(admin&&t.status==='review')special.push(detailsButton('mode:return','退回補件'));
  const specialControl='<details class="ticket-special"><summary>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>';

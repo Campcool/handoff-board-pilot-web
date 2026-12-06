@@ -9,10 +9,11 @@ let editMode='',confirming='',refresher=null,lastSync='',listRevision=0,createKe
 const modes={
  dispatch:{role:'管理員工作台',title:'交辦總覽',sub:'先看逾期與今日到期，再處理驗收和改期。',metrics:['late','soon','change']},
  staff:{role:'承辦工作台',title:'我的工單',sub:'接下新工單、回報進度，完工後送驗收。',metrics:['late','soon']},
- lead:{role:'派單主管',title:'單位交辦',sub:'追蹤本單位工單、改派與驗收。',metrics:['late','soon','change']},
+ lead:{role:'派單主管',title:'團隊交辦看板',sub:'開單、追蹤全組回報，或切換查看個別同仁。',metrics:['review','late','soon','change']},
  manager:{role:'主管唯讀',title:'交辦總覽',sub:'在同一個工作台查看全部人員，或選一位承辦人。',metrics:['late','soon','blocked']}
 };
 const {deadline,drawersFor}=SGUT_QUEUE;
+const actingAsAssignee=t=>role==='staff'||(role==='dispatch'&&!!user?.id&&t.ownerId===user.id);
 let drawerOpen='';
 function categoryOptions(filter=false, selected=''){
  const option=(value,name)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(name)+'</option>';
@@ -44,7 +45,7 @@ async function api(path,data){
 }
 function setStaff(){
  const old=$('managerStaff').value, previous=$('assignee').value;
- const options=staff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+'</option>').join('');
+ const options=staff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+(s.id===user?.id?'（我）':'')+'</option>').join('');
  $('assignee').innerHTML='<option value="">選擇承辦人</option>'+options;
  $('managerStaff').innerHTML='<option value="">全看｜全部人員</option>'+options;
  if(staff.some(s=>s.id===old))$('managerStaff').value=old;
@@ -103,7 +104,7 @@ function render(){
  $('boardTab').setAttribute('aria-pressed',String($('schedulePage').hidden));
  $('actions').hidden=!['dispatch','lead'].includes(role);$('assigneeHint').hidden=!['dispatch','lead'].includes(role)||staff.length>0;
  $('camera').disabled=$('text').disabled=!staff.length;$('filters').hidden=role==='staff';
- $('personalReminderSettings').hidden=role!=='staff';
+ $('personalReminderSettings').hidden=!['staff','dispatch'].includes(role);
  $('metrics').classList.toggle('metrics-staff',role==='staff');
  const focus=document.activeElement,metricKey=focus?.closest('#metrics [data-filter]')?.dataset.filter,chipKey=focus?.closest('#statusFilters [data-filter]')?.dataset.filter,cardKey=focus?.closest('#list [data-id]')?.dataset.id;
  renderReport(today);
@@ -124,8 +125,8 @@ function render(){
  $('queueReadout').textContent=drawers&&drawerOpen?(workLoading?'讀取工單…':workError||('已顯示 '+rows.length+'／'+workTotal+' 件')):'';
  $('workMore').hidden=!workMore;
  $('list').innerHTML=rows.length?rows.map(t=>{
-  const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',next=role==='staff'?(t.status==='new'?'開啟並接單':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):'看工單';
-  const guided=role==='staff'?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review');
+  const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):'看工單';
+  const guided=mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review');
   return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardtop"><span class="ticket">'+esc(t.id)+'</span><span class="case-states">'+badge(t.status)+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><div class="cardmeta"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span>承辦 '+esc(t.owner)+'</span><span class="sep">·</span><span>到期 '+esc(t.due)+'</span>'+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+(t.appointment?'<span>· 預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>· 有照片</span>':'')+'</div><p class="cardnote">'+esc(latest)+'</p><span class="card-action'+(guided?' card-next':'')+'">'+next+'</span></button>';
  }).join(''):workLoading?'':'<div class="empty"><h3>'+(!drawers?'沒有符合條件的工單':'這個分類目前沒有工單')+'</h3><p>'+(!drawers?'可調整搜尋或篩選條件。':'新的工單會自動出現在對應分類。')+'</p>'+(!drawers?'<button id="clearQuery" class="link" type="button">清除搜尋與篩選</button>':'')+'</div>';
  if(metricKey||chipKey||cardKey){
@@ -141,7 +142,7 @@ $('metrics').onclick=$('statusFilters').onclick=selectFilter;
 async function refreshBoard(manual=false){
  if(!user||updating||refresher||document.querySelector('dialog[open]'))return;
  const identity=user,rev=listRevision;const button=$('refresh');
- if(user.role==='staff')loadPersonalReminders(manual);
+ if(['staff','admin'].includes(user.role))loadPersonalReminders(manual);
  refresher=fetchBoard(manual);if(manual){button.setAttribute('aria-disabled','true');button.textContent='更新中…';}
  try{
   const r=await refresher;if(user!==identity||updating||rev!==listRevision)return;
