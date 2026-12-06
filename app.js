@@ -10,10 +10,12 @@ const modes={
  dispatch:{role:'管理員工作台',title:'交辦總覽',sub:'先看逾期與今日到期，再處理驗收和改期。',metrics:['late','soon','change']},
  staff:{role:'承辦工作台',title:'我的工單',sub:'接下新工單、回報進度，完工後送驗收。',metrics:['late','soon']},
  lead:{role:'派單主管',title:'團隊交辦看板',sub:'開單、追蹤全組回報，或切換查看個別同仁。',metrics:['review','late','soon','change']},
+ reviewer:{role:'承辦暨協助驗收',title:'協辦與驗收看板',sub:'查看全組工單；處理自己的主責和協辦，也能協助驗收其他人的案件。',metrics:['review','late','soon']},
  manager:{role:'主管唯讀',title:'交辦總覽',sub:'在同一個工作台查看全部人員，或選一位承辦人。',metrics:['late','soon','blocked']}
 };
 const {deadline,drawersFor}=SGUT_QUEUE;
-const actingAsAssignee=t=>role==='staff'||(role==='dispatch'&&!!user?.id&&t.ownerId===user.id);
+const actingAsAssignee=t=>(role==='staff'&&!user?.id)||(['staff','dispatch','reviewer'].includes(role)&&!!user?.id&&t.ownerId===user.id);
+const isCollaborator=t=>!!user?.id&&!!t.collaborators?.some(p=>p.id===user.id);
 let drawerOpen='';
 function categoryOptions(filter=false, selected=''){
  const option=(value,name)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(name)+'</option>';
@@ -43,6 +45,34 @@ async function api(path,data){
  }catch(e){if(e.status)throw e;throw Error(e.name==='AbortError'?'等待逾時，稍後可重試。':'目前無法連線，請確認網路後再試。');}
  finally{clearTimeout(timeout);}
 }
+let assignmentDefaults={};
+function makeAssignmentPicker(categoryId,ownerId,detailsId,hintId){
+ const category=$(categoryId),owner=$(ownerId),details=$(detailsId),hint=$(hintId);
+ let selected=[],ownerOverridden=false,assistOverridden=false;
+ const read=()=>selected.filter(id=>id!==owner.value);
+ const label=p=>p.label+(p.id===user?.id?'（我）':'');
+ function draw(){
+  const current=read();details.firstElementChild.textContent='協辦（可多選）'+(current.length?'：'+staff.filter(p=>current.includes(p.id)).map(label).join('、'):'');
+  details.querySelector('.assignment-people').innerHTML=staff.filter(p=>p.id!==owner.value).map(p=>'<label><input type="checkbox" value="'+esc(p.id)+'"'+(current.includes(p.id)?' checked':'')+'>'+esc(label(p))+'</label>').join('');
+ }
+ function apply(){
+  const rule=Object.hasOwn(assignmentDefaults,category.value)?assignmentDefaults[category.value]:null;
+  if(!ownerOverridden)owner.value=rule?.primary?.id||'';
+  if(!assistOverridden)selected=rule?.assist?.map(p=>p.id)||[];
+  hint.textContent=rule?.unassignedLabel?'預設主責 '+rule.unassignedLabel+' 的帳號尚未建立，請先手選承辦人。':'';
+  hint.hidden=!hint.textContent;draw();
+ }
+ category.addEventListener('change',()=>{ownerOverridden=assistOverridden=false;apply();});
+ owner.addEventListener('change',()=>{ownerOverridden=true;selected=read();draw();});
+ details.addEventListener('change',e=>{
+  if(e.target.type!=='checkbox')return;
+  assistOverridden=true;const id=e.target.value;
+  selected=e.target.checked?[...new Set([...selected,id])]:selected.filter(x=>x!==id);
+  const current=read();details.firstElementChild.textContent='協辦（可多選）'+(current.length?'：'+staff.filter(p=>current.includes(p.id)).map(label).join('、'):'');
+ });
+ return {read,apply,reset(saved=null){ownerOverridden=assistOverridden=!!saved;selected=saved||[];details.open=false;apply();},draw};
+}
+const dispatchAssignment=makeAssignmentPicker('category','assignee','dispatchAssist','assignmentHint');
 function setStaff(){
  const old=$('managerStaff').value, previous=$('assignee').value;
  const options=staff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+(s.id===user?.id?'（我）':'')+'</option>').join('');
@@ -50,6 +80,7 @@ function setStaff(){
  $('managerStaff').innerHTML='<option value="">全看｜全部人員</option>'+options;
  if(staff.some(s=>s.id===old))$('managerStaff').value=old;
  if(staff.some(s=>s.id===previous))$('assignee').value=previous;
+ dispatchAssignment.draw();
 }
 let toastTimer;
 function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',4300);}
@@ -104,7 +135,7 @@ function render(){
  $('boardTab').setAttribute('aria-pressed',String($('schedulePage').hidden));
  $('actions').hidden=!['dispatch','lead'].includes(role);$('assigneeHint').hidden=!['dispatch','lead'].includes(role)||staff.length>0;
  $('camera').disabled=$('text').disabled=!staff.length;$('filters').hidden=role==='staff';
- $('personalReminderSettings').hidden=!['staff','dispatch'].includes(role);
+ $('personalReminderSettings').hidden=!['staff','dispatch','reviewer'].includes(role);
  $('metrics').classList.toggle('metrics-staff',role==='staff');
  const focus=document.activeElement,metricKey=focus?.closest('#metrics [data-filter]')?.dataset.filter,chipKey=focus?.closest('#statusFilters [data-filter]')?.dataset.filter,cardKey=focus?.closest('#list [data-id]')?.dataset.id;
  renderReport(today);
@@ -125,9 +156,9 @@ function render(){
  $('queueReadout').textContent=drawers&&drawerOpen?(workLoading?'讀取工單…':workError||('已顯示 '+rows.length+'／'+workTotal+' 件')):'';
  $('workMore').hidden=!workMore;
  $('list').innerHTML=rows.length?rows.map(t=>{
-  const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):'看工單';
-  const guided=mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review');
-  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardtop"><span class="ticket">'+esc(t.id)+'</span><span class="case-states">'+badge(t.status)+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><div class="cardmeta"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span>承辦 '+esc(t.owner)+'</span><span class="sep">·</span><span>到期 '+esc(t.due)+'</span>'+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+(t.appointment?'<span>· 預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>· 有照片</span>':'')+'</div><p class="cardnote">'+esc(latest)+'</p><span class="card-action'+(guided?' card-next':'')+'">'+next+'</span></button>';
+  const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):role==='reviewer'&&t.status==='review'?'查看驗收':isCollaborator(t)?'開啟協辦工單':'看工單';
+  const guided=mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review')||!mine&&role==='reviewer'&&t.status==='review';
+  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardtop"><span class="ticket">'+esc(t.id)+'</span><span class="case-states">'+badge(t.status)+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><div class="cardmeta"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span>主責 '+esc(t.owner)+'</span>'+(t.collaborators?.length?'<span>協辦 '+esc(t.collaborators.map(p=>p.label).join('、'))+'</span>':'')+'<span class="sep">·</span><span>到期 '+esc(t.due)+'</span>'+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+(t.appointment?'<span>· 預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>· 有照片</span>':'')+'</div><p class="cardnote">'+esc(latest)+'</p><span class="card-action'+(guided?' card-next':'')+'">'+next+'</span></button>';
  }).join(''):workLoading?'':'<div class="empty"><h3>'+(!drawers?'沒有符合條件的工單':'這個分類目前沒有工單')+'</h3><p>'+(!drawers?'可調整搜尋或篩選條件。':'新的工單會自動出現在對應分類。')+'</p>'+(!drawers?'<button id="clearQuery" class="link" type="button">清除搜尋與篩選</button>':'')+'</div>';
  if(metricKey||chipKey||cardKey){
   const target=metricKey?(Array.from($('metrics').children).find(b=>b.dataset.filter===metricKey)||Array.from($('statusFilters').children).find(b=>b.dataset.filter===metricKey)):chipKey?Array.from($('statusFilters').children).find(b=>b.dataset.filter===chipKey):Array.from($('list').children).find(b=>b.dataset.id===cardKey);
@@ -142,7 +173,7 @@ $('metrics').onclick=$('statusFilters').onclick=selectFilter;
 async function refreshBoard(manual=false){
  if(!user||updating||refresher||document.querySelector('dialog[open]'))return;
  const identity=user,rev=listRevision;const button=$('refresh');
- if(['staff','admin'].includes(user.role))loadPersonalReminders(manual);
+ if(['staff','admin','reviewer'].includes(user.role))loadPersonalReminders(manual);
  refresher=fetchBoard(manual);if(manual){button.setAttribute('aria-disabled','true');button.textContent='更新中…';}
  try{
   const r=await refresher;if(user!==identity||updating||rev!==listRevision)return;
@@ -174,7 +205,7 @@ function closeSheet(dialog){
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeSheet($(b.dataset.close)));
 for(const id of ['newDlg','detail'])$(id).addEventListener('cancel',e=>{e.preventDefault();closeSheet($(id));});
 function openNew(photo){
- $('newForm').reset();$('newExtras').open=false;$('assignee').value='';$('due').value=day(1);$('due').min=day();$('newError').textContent='';clearPhoto();
+ $('newForm').reset();$('newExtras').open=false;$('assignee').value='';dispatchAssignment.reset();$('due').value=day(1);$('due').min=day();$('newError').textContent='';clearPhoto();
  createKey=crypto.randomUUID();pendingPayload='';$('save').textContent='確認派單';newTrigger=document.activeElement;
  $('newDlg').showModal();if(photo)$('fileCamera').click();else $('subject').focus();
 }
@@ -212,7 +243,7 @@ $('newForm').onsubmit=async e=>{
  if(!title&&!img){$('newError').textContent='請填寫交辦說明，或附上一張照片。';$('subject').focus();return;}
  if(!owner){$('newError').textContent='請選擇承辦人。';$('assignee').focus();return;}
  if(!SGUT_CATEGORIES.isValid(category)){$('newError').textContent='請選擇工作分類。';$('category').focus();return;}
- const form={title,location:$('locationField').value.trim(),instruction:$('instruction').value.trim(),photo:img,owner,due,category,appointment},signature=JSON.stringify(form);
+ const form={title,location:$('locationField').value.trim(),instruction:$('instruction').value.trim(),photo:img,owner,collaborators:dispatchAssignment.read(),due,category,appointment},signature=JSON.stringify(form);
  if(pendingPayload&&signature!==pendingPayload)createKey=crypto.randomUUID();
  pendingPayload=signature;
  updating=true;$('save').disabled=true;$('save').textContent='派單中…';$('newError').textContent='';

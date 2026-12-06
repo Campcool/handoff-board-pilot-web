@@ -26,7 +26,7 @@ const SGUT_QUEUE = (() => {
     a.due.localeCompare(b.due) || b.id.localeCompare(a.id, 'en', {numeric:true}));
  }
  function drawersFor(role,counts){
-  const order=['dispatch','lead'].includes(role)?['review','new','working']:['new','working','review'];
+  const order=['dispatch','lead','reviewer'].includes(role)?['review','new','working']:['new','working','review'];
   return order.flatMap(key=>counts?.[key]>0?[{key,count:counts[key]}]:[]);
  }
  return {deadline, qualifies, qval, filterAndSort, drawersFor};

@@ -23,11 +23,12 @@ function entry(){
 async function openBoard(u){
  clearDispatchReceipt();nextScheduleSync=0;
  const r=await fetchBoard(true,u.role);
- user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':'staff';
+ assignmentDefaults=['admin','lead'].includes(u.role)?(await api('assignment-defaults').catch(()=>({rows:{}}))).rows:{};
+ user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':u.role==='reviewer'?'reviewer':'staff';
  showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
  $('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
  $('manage').hidden=u.role!=='admin';document.querySelector('.tabs').hidden=u.role!=='admin';
- resetHistoryView();resetPersonalReminders();if(['staff','admin'].includes(u.role))loadPersonalReminders(true);
+ resetHistoryView();resetPersonalReminders();if(['staff','admin','reviewer'].includes(u.role))loadPersonalReminders(true);
  render();afterFlowBoard(u);$('workspace').focus({preventScroll:true});
 }
 function removeBoard(){
@@ -56,7 +57,7 @@ $('loginForm').onsubmit=async e=>{
 };
 $('accountMenu').onclick=()=>{
  if(!user)return;
- $('who').textContent=user.surname+'｜'+({admin:'管理員',lead:'派單主管',staff:'承辦人',manager:'唯讀主管'}[user.role]||'使用者');
+ $('who').textContent=user.surname+'｜'+({admin:'管理員',lead:'派單主管',staff:'承辦人',manager:'唯讀主管',reviewer:'承辦暨協助驗收'}[user.role]||'使用者');
  $('pwForm').reset();$('pwError').textContent='';$('accountDlg').showModal();
 };
 $('pwForm').onsubmit=async e=>{
@@ -73,7 +74,7 @@ $('logout').onclick=async()=>{
 };
 async function listAccounts(){
  const r=await api('accounts');
- $('accountList').innerHTML=r.users.map(u=>'<div class="account-row"><div><strong>'+esc(u.label)+'</strong><small>'+(u.role==='lead'?'派單主管':u.role==='manager'?'主管唯讀':'承辦同仁')+' · '+(u.ready?'已啟用':'待啟用')+'</small></div><button type="button" class="secondary" data-reset-user="'+esc(u.id)+'">'+(u.ready?'重置':'產生啟用連結')+'</button></div>').join('')||'<p class="muted">尚無其他帳號。</p>';
+ $('accountList').innerHTML=r.users.map(u=>'<div class="account-row"><div><strong>'+esc(u.label)+'</strong><small>'+(u.role==='lead'?'派單主管':u.role==='manager'?'主管唯讀':u.role==='reviewer'?'承辦暨協助驗收':'承辦同仁')+' · '+(u.ready?'已啟用':'待啟用')+'</small></div><button type="button" class="secondary" data-reset-user="'+esc(u.id)+'">'+(u.ready?'重置':'產生啟用連結')+'</button></div>').join('')||'<p class="muted">尚無其他帳號。</p>';
 }
 $('manage').onclick=async()=>{
  const b=$('manage');b.disabled=true;

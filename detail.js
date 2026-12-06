@@ -78,14 +78,15 @@ function detail(){
  $('taskTitle').textContent=t.title;$('taskRef').textContent=t.id+' · 工單';
  $('detail').dataset.marker=detailColors.some(([key])=>key===t.marker)?t.marker:'';
  const src=t.schedule, due=deadline(t,day(),SGUT_CYCLE.time(new Date()));
- const live=t.status!=='done',editable=live&&role!=='manager',staffUser=actingAsAssignee(t),admin=!staffUser&&['dispatch','lead'].includes(role);
+ const live=t.status!=='done',staffUser=actingAsAssignee(t),admin=!staffUser&&['dispatch','lead'].includes(role),collab=!staffUser&&!admin&&isCollaborator(t),reviewer=!staffUser&&role==='reviewer',verify=admin||reviewer;
+ const editable=live&&(staffUser||admin);
  const staffWorking=staffUser&&['active','blocked'].includes(t.status);
  const primary=[],choosing=!editMode&&!confirming;
  let next='';
  if(editable){
   if(choosing){
    if(staffUser&&t.status==='new')next=coreButton('accept','接單','key next-step');
-   else if(admin&&t.status==='review'&&!t.change)next=coreButton('confirm:close','驗收結案','key next-step');
+   else if(verify&&t.status==='review'&&!t.change)next=coreButton('confirm:close','驗收結案','key next-step');
    else if(staffWorking||admin&&!t.change)next=coreButton('mode:note',staffWorking?'回報進度':'新增備註','key next-step');
   }
   if(!next.includes('mode:note'))primary.push(coreButton('mode:note','備註'));
@@ -93,8 +94,13 @@ function detail(){
   if(staffWorking){
    primary.push(t.change?.type==='transfer'?'<button type="button" class="ticket-main-button main" disabled aria-describedby="transferReviewHint">送驗收</button>':coreButton('mode:review','送驗收'));
   }
-  if(admin&&t.status==='review'&&!next.includes('confirm:close'))primary.push(coreButton('confirm:close','驗收結案'));
+  if(verify&&t.status==='review'&&!next.includes('confirm:close'))primary.push(coreButton('confirm:close','驗收結案'));
   if(!staffWorking&&!(admin&&t.status==='review'))primary.push(coreButton('mode:closure','結案'));
+ }
+ if(live&&collab)primary.push(coreButton('mode:note','協辦備註'));
+ if(live&&reviewer&&t.status==='review') {
+  if(choosing)next=coreButton('confirm:close','協助驗收結案','key next-step');
+  else primary.push(coreButton('confirm:close','協助驗收結案'));
  }
  const special=[];
  if(staffUser&&t.appointment&&live)special.push(detailsButton('special:reminder','提醒設定'));
@@ -102,7 +108,7 @@ function detail(){
  special.push(detailsButton('mode:marker','案件顏色'));
  if(editable&&admin&&role==='dispatch')special.push(detailsButton('mode:categorize','調整分類'));
  if(staffWorking){special.push(detailsButton('mode:block','標記卡關'));if(!t.change)special.push(detailsButton('mode:reschedule','變更完成期限'));}
- if(admin&&t.status==='review')special.push(detailsButton('mode:return','退回補件'));
+ if(verify&&t.status==='review')special.push(detailsButton('mode:return','退回補件'));
  const specialControl='<details class="ticket-special"><summary>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>';
  const stateStrip=staffUser&&t.status==='new'?'<p class="ticket-next-hint">先接單，再回報進度或送驗收。</p>':'';
  const pending=t.change?'<div class="ticket-state"><div><strong>待審'+pendingLabel(t)+'</strong><div>'+esc(t.change.label||t.change.appointment||t.change.due)+'｜'+esc(t.change.note)+'</div></div>'+
@@ -151,7 +157,7 @@ function detail(){
  const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p>'+(x.evidence?'<details><summary>查看這次完工照片</summary><img loading="lazy" class="detailpic" alt="完工照片" data-media="'+photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence))+'"></details>':'')+'<time>'+esc(x.time)+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time></li>';
  const recent=logs.slice(0,3).map(fmt).join(''), older=logs.slice(3).map(fmt).join('');
  $('detailBody').innerHTML='<div class="ticket-facts"><div class="ticket-status">'+badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+
-  '<span class="ticket-fact-label">'+esc(SGUT_CATEGORIES.label(t.category))+' · '+esc(t.owner)+'</span></div>'+
+  '<span class="ticket-fact-label">'+esc(SGUT_CATEGORIES.label(t.category))+' · '+esc(t.owner)+'</span></div>'+(t.collaborators?.length?'<p><strong>協辦</strong> '+esc(t.collaborators.map(p=>p.label).join('、'))+'</p>':'')+
   '<div class="ticket-dates"><span><strong>預約</strong> '+esc(t.appointment||'未設定')+'</span><span><strong>期限</strong> '+esc(t.due)+(src?.dueTime?' '+esc(src.dueTime):'')+'</span></div></div>'+
   (t.location?'<p><strong>地點</strong> '+esc(t.location)+'</p>':'')+(t.instruction?'<details><summary>詳細說明</summary><p class="ticket-instruction">'+esc(t.instruction)+'</p></details>':'')+original+
   (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':'')+
@@ -238,7 +244,7 @@ $('detailBody').onclick=async e=>{
    detail();$('detailBody').scrollTop=0;($('detailBody').querySelector('.ticket-main-button')||$('detailBody').querySelector('summary'))?.focus({preventScroll:true});
   }}
   if(typeof refreshFlowPush==='function')void refreshFlowPush();
-  if(role==='staff')loadPersonalReminders(true);
+  if(['staff','dispatch','reviewer'].includes(role))loadPersonalReminders(true);
   toast(r.entry);
  }catch(e){mention(e.status===409?'工單狀態有變動。請先複製尚未送出的文字，關閉後再重新整理。':e.message);}
  finally{b.textContent=label;buttons.forEach(x=>x.disabled=false);updating=false;}

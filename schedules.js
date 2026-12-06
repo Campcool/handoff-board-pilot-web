@@ -1,6 +1,6 @@
 'use strict';
 async function fetchBoard(force=false,accountRole=user?.role){
- if(accountRole==='lead')return api('tickets');
+ if(['lead','reviewer','manager'].includes(accountRole))return api('tickets');
  if(!force&&Date.now()<nextScheduleSync)return api('tickets');
  try{
   const r=await api('recurring/sync',{});
@@ -93,6 +93,7 @@ async function renderReport(today){
 
 const presets={fire:['消防巡檢','fire'],meeting:['會議室巡檢','meeting'],water:['飲水機巡檢','water'],lock:['磁力鎖巡檢','access_device'],service:['設備保養','service'],ritual:['週期祭祀','ritual','lunar'],contract:['合約續約','contract']};
 let scheduleRows=[],scheduleEdit=null,scheduleBusy=false;
+const scheduleAssignment=makeAssignmentPicker('scheduleCategory','scheduleOwner','scheduleAssist','scheduleAssignmentHint');
 const kinds=SGUT_CYCLE.names;
 $('scheduleKind').innerHTML='<option value="">選擇頻率</option>'+Object.entries(kinds).map(([id,label])=>'<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');
 function showSchedules(show){
@@ -118,7 +119,7 @@ function timingFields(){
 $('scheduleForm').addEventListener('input',timingFields);
 $('schedulePreset').onchange=()=>{
  const p=presets[$('schedulePreset').value];if(!p)return;
- $('scheduleName').value=p[0];$('scheduleCategory').value=p[1];$('scheduleKind').value=p[2]||'';$('scheduleMode').value='fixed';timingFields();
+ $('scheduleName').value=p[0];$('scheduleCategory').value=p[1];$('scheduleKind').value=p[2]||'';$('scheduleMode').value='fixed';scheduleAssignment.apply();timingFields();
 };
 function formOpen(r=null){
  scheduleEdit=r;$('scheduleForm').reset();$('scheduleFormError').textContent='';
@@ -127,6 +128,7 @@ function formOpen(r=null){
  $('scheduleOwner').innerHTML='<option value="">選擇承辦人</option>'+staff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+'</option>').join('');
  const fields={scheduleName:r?.title??'',scheduleOwner:r?.owner??'',scheduleKind:r?.kind??'',scheduleMode:r?.mode??'fixed',scheduleAnchor:r?.anchor??day(),scheduleAppointment:r?.appointTime??'09:00',scheduleLead:r?.lead??0,scheduleOpenAt:r?.openTime??'08:00',scheduleGrace:r?.grace??0,scheduleDueAt:r?.dueTime??'17:00',scheduleCheckId:r?.checkId??'',scheduleCheckUrl:r?.checkUrl??'',scheduleChecklist:r?.checklist??''};
  for(const [id,val] of Object.entries(fields))$(id).value=val;
+ scheduleAssignment.reset(r?(r.collaborators||[]):null);
  $('scheduleLeap').checked=r?.leap===true;timingFields();$('scheduleDlg').showModal();$('scheduleName').focus();
 }
 $('scheduleAdd').onclick=()=>formOpen();
@@ -167,7 +169,7 @@ $('scheduleList').onclick=async e=>{
 $('scheduleForm').onsubmit=async e=>{
  e.preventDefault();if(scheduleBusy)return;
  const v=id=>$(id).value;
- const data={id:scheduleEdit?.id,revision:scheduleEdit?.revision,title:v('scheduleName').trim(),category:v('scheduleCategory'),owner:v('scheduleOwner'),kind:v('scheduleKind'),mode:v('scheduleMode'),anchor:v('scheduleAnchor'),lead:Number(v('scheduleLead')),grace:Number(v('scheduleGrace')),openTime:v('scheduleOpenAt'),appointTime:v('scheduleAppointment'),dueTime:v('scheduleDueAt'),leap:$('scheduleLeap').checked,checkId:v('scheduleCheckId'),checkUrl:v('scheduleCheckUrl'),checklist:v('scheduleChecklist')};
+ const data={id:scheduleEdit?.id,revision:scheduleEdit?.revision,title:v('scheduleName').trim(),category:v('scheduleCategory'),owner:v('scheduleOwner'),collaborators:scheduleAssignment.read(),kind:v('scheduleKind'),mode:v('scheduleMode'),anchor:v('scheduleAnchor'),lead:Number(v('scheduleLead')),grace:Number(v('scheduleGrace')),openTime:v('scheduleOpenAt'),appointTime:v('scheduleAppointment'),dueTime:v('scheduleDueAt'),leap:$('scheduleLeap').checked,checkId:v('scheduleCheckId'),checkUrl:v('scheduleCheckUrl'),checklist:v('scheduleChecklist')};
  scheduleBusy=true;$('scheduleSave').disabled=true;$('scheduleFormError').textContent='';
  try{await api('recurring',data);$('scheduleDlg').close();await runSchedules();}
  catch(e){$('scheduleFormError').textContent=e.message;}

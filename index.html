@@ -3,8 +3,8 @@
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://handoff-pilot-api.charmingchen.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102849">
-<title>SGUT Flow</title><link rel="stylesheet" href="style.css">
-<script src="recurrence.js" defer></script><script src="categories.js" defer></script><script src="queue.js" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=4" defer></script><script src="detail.js?v=4" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js" defer></script><script src="personal-reminders.js?v=4" defer></script><script src="pwa.js" defer></script><script src="accounts.js?v=4" defer></script>
+<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=5">
+<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=5" defer></script><script src="detail.js?v=5" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js?v=5" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js" defer></script><script src="accounts.js?v=5" defer></script>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="flow-192.png"><meta name="theme-color" content="#102849">
 </head>
 <body>
@@ -90,7 +90,8 @@
  <div class="sheet-body"><p class="muted form-intro">填寫說明、附照片，至少擇一。</p><label for="subject">交辦說明</label><input id="subject" maxlength="80" placeholder="例如：更換會議室損壞的椅子">
  <div class="upload"><p id="photoState">尚未附照片</p><div class="buttonrow"><button type="button" class="secondary" id="takePhoto">開相機</button><button type="button" class="secondary" id="pickPhoto">從相簿選</button><button type="button" class="link" id="removePhoto" hidden>移除</button></div><input class="sr-only" id="fileCamera" type="file" tabindex="-1" aria-label="開相機選擇照片" accept="image/*" capture="environment"><input class="sr-only" id="file" type="file" tabindex="-1" aria-label="從相簿選擇照片" accept="image/*"><img id="preview" alt="待附照片預覽" hidden></div>
  <label for="category">工作分類</label><select id="category" required></select>
- <div class="split"><div><label for="assignee">承辦人</label><select id="assignee" required></select></div><div><label for="due">完成期限</label><input id="due" type="date" required></div></div>
+ <div class="split"><div><label for="assignee">主責承辦</label><select id="assignee" required></select></div><div><label for="due">完成期限</label><input id="due" type="date" required></div></div>
+ <p id="assignmentHint" class="muted" role="status" hidden></p><details id="dispatchAssist" class="assignment-pick"><summary>協辦（可多選）</summary><div class="assignment-people"></div></details>
  <details id="newExtras"><summary>補充地點與詳細說明（選填）</summary><label for="locationField">地點</label><input id="locationField" maxlength="80"><label for="instruction">詳細說明</label><textarea id="instruction" maxlength="1000" rows="3"></textarea></details><label for="appointment">預約執行日期／時間（選填）</label><input id="appointment" type="datetime-local"></div>
  <div class="sheet-foot"><p class="error" id="newError" role="alert"></p><button id="save" class="primary submit" type="submit">確認派單</button></div>
 </form></dialog>
@@ -100,7 +101,8 @@
 <form id="scheduleForm"><div class="sheet-body">
   <label for="schedulePreset">套用範例（不會自動啟用）</label><select id="schedulePreset"><option value="">自行設定</option><option value="fire">消防巡檢</option><option value="meeting">會議室巡檢</option><option value="water">飲水機巡檢</option><option value="lock">磁力鎖巡檢</option><option value="service">設備保養</option><option value="ritual">週期祭祀</option><option value="contract">合約續約</option></select>
   <label for="scheduleName">項目名稱</label><input id="scheduleName" maxlength="80" required>
-  <div class="split"><div><label for="scheduleCategory">工作分類</label><select id="scheduleCategory" required></select></div><div><label for="scheduleOwner">承辦人</label><select id="scheduleOwner" required></select></div></div>
+  <div class="split"><div><label for="scheduleCategory">工作分類</label><select id="scheduleCategory" required></select></div><div><label for="scheduleOwner">主責承辦</label><select id="scheduleOwner" required></select></div></div>
+  <p id="scheduleAssignmentHint" class="muted" role="status" hidden></p><details id="scheduleAssist" class="assignment-pick"><summary>協辦（可多選）</summary><div class="assignment-people"></div></details>
   <div class="split"><div><label for="scheduleKind">執行頻率</label><select id="scheduleKind" required></select></div><div><label for="scheduleMode">週期基準</label><select id="scheduleMode"><option value="fixed">固定週期</option><option value="completion">完工後重新起算</option></select></div></div>
   <label id="leapRow" hidden><input id="scheduleLeap" type="checkbox"> 閏月也執行農曆初二、十六</label>
   <div class="split"><div><label for="scheduleAnchor">首次預約日／農曆起算日</label><input id="scheduleAnchor" type="date" required></div><div><label for="scheduleAppointment">預約執行時間</label><input id="scheduleAppointment" type="time" required value="09:00"></div></div>

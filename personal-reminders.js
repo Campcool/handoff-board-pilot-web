@@ -7,7 +7,7 @@ function resetPersonalReminders(){
 function reminderLabel(r){return r.unit==='now'?'預約時間已到':'提前 '+r.amount+(r.unit==='day'?' 天':' 小時');}
 function showPersonalReminders(){
  const box=$('myReminders'),list=$('myReminderItems');
- if(user?.role!=='staff'||!reminderState.active.length){box.hidden=true;list.replaceChildren();return;}
+ if(!['staff','admin','reviewer'].includes(user?.role)||!reminderState.active.length){box.hidden=true;list.replaceChildren();return;}
  const previous=document.activeElement?.dataset?.seenReminder;
  const html=reminderState.active.map(r=>'<article class="my-reminder"><div><strong>'+esc(r.title)+'</strong><p>'+esc(r.appointment)+'｜'+esc(reminderLabel(r.rule))+(r.ticket?'':'｜工單尚未開立')+'</p></div><div class="buttonrow">'+(r.ticket?'<button type="button" class="secondary" data-reminder-ticket="'+esc(r.ticket)+'">看工單</button>':'')+'<button type="button" class="link" data-seen-reminder="'+esc(r.key)+'">知道了</button></div></article>').join('');
  if(list.innerHTML!==html){
@@ -16,7 +16,7 @@ function showPersonalReminders(){
  box.hidden=false;
 }
 async function loadPersonalReminders(force=false){
- if(!user||!['staff','admin'].includes(user.role)||loadingReminders||(!force&&Date.now()-reminderChecked<15_000))return;
+ if(!user||!['staff','admin','reviewer'].includes(user.role)||loadingReminders||(!force&&Date.now()-reminderChecked<15_000))return;
  const currentUser=user,rev=reminderRevision,request=api('reminders');loadingReminders=request;
  try{const r=await request;if(user===currentUser&&rev===reminderRevision){reminderChecked=Date.now();reminderState=r;showPersonalReminders();}}
  catch(e){if(user===currentUser&&rev===reminderRevision){
@@ -37,7 +37,7 @@ function drawRules(){
  $('reminderAdd').disabled=reminderRows.length>=5;
 }
 async function openPersonalReminder(ticket=null){
- if(user?.role!=='staff')return;
+ if(!['staff','admin','reviewer'].includes(user?.role))return;
  reminderFocus=document.activeElement;
  await Promise.resolve(loadingReminders??loadPersonalReminders(true)).catch(()=>{});
  reminderTicket=ticket?.id??null;
