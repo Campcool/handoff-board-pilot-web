@@ -9,7 +9,7 @@ const detailForms={
  transfer:['改派承辦人','新承辦將重新接單；原工單、原歷程與預約都會保留。','確認改派'],
 };
 const detailColors=[['','無標記'],['blue','藍色'],['violet','紫色'],['amber','琥珀色'],['teal','青綠色']];
-let transferOptions=[],detailOpener=null,archiveTicket=null,completionDraft=null;
+let transferOptions=[],detailOpener=null,archiveTicket=null,completionDraft=null,acceptNotice='';
 const photoObjectUrls=new Set();
 function clearDetailMedia(){for(const u of photoObjectUrls)URL.revokeObjectURL(u);photoObjectUrls.clear();}
 async function fetchDetailMedia(el,path){
@@ -23,16 +23,17 @@ async function fetchDetailMedia(el,path){
  }catch{if(el.isConnected)$('detailError').textContent='照片暫時無法載入，可關閉後再試。';}
  finally{delete el.dataset.loading;}
 }
-const completionControls='<section class="upload completion-media" aria-labelledby="completionTitle"><h4 id="completionTitle">完工照片（選填）</h4>'+
- '<p id="completionStatus" role="status">可直接拍照，也可從相簿選擇。</p>'+
- '<div class="buttonrow"><button type="button" class="outline evidence-camera" data-evidence="camera">拍完工照片</button>'+
- '<button type="button" class="secondary" data-evidence="gallery">從相簿選</button><button type="button" class="link" data-evidence="remove" id="completionRemove" hidden>移除照片</button></div>'+
- '<input id="completionCamera" type="file" class="sr-only" tabindex="-1" aria-label="開相機拍完工照片" accept="image/*" capture="environment">'+
- '<input id="completionPhoto" type="file" class="sr-only" tabindex="-1" aria-label="從相簿選完工照片" accept="image/*">'+
- '<img id="completionPreview" alt="待送出的完工照片預覽" hidden></section>';
+const completionControls='<section class="completion-media" aria-label="照片附件（選填）">'+
+ '<div class="attachment-line"><details id="completionMenu" class="attachment-menu"><summary aria-label="新增照片附件">＋</summary>'+
+ '<div class="attachment-options"><button type="button" class="secondary" data-evidence="camera">拍照</button>'+
+ '<button type="button" class="secondary" data-evidence="gallery">從相簿選</button></div></details>'+
+ '<p id="completionStatus" role="status">照片附件（選填）</p><button type="button" class="link" data-evidence="remove" id="completionRemove" hidden>移除照片</button></div>'+
+ '<input id="completionCamera" type="file" class="sr-only" tabindex="-1" aria-label="開相機拍照" accept="image/*" capture="environment">'+
+ '<input id="completionPhoto" type="file" class="sr-only" tabindex="-1" aria-label="從相簿選照片" accept="image/*">'+
+ '<img id="completionPreview" alt="待送出的照片預覽" hidden></section>';
 function hasDetailDraft(){return Boolean($('progress')?.value.trim()||completionDraft?.photo||completionDraft?.pending);}
 function drawCompletionPhoto(draft){
- const img=$('completionPreview'),remove=$('completionRemove'),submit=$('detailBody').querySelector('[data-step="review"]');
+ const img=$('completionPreview'),remove=$('completionRemove'),submit=$('detailBody').querySelector('.ticket-submit-row [data-step="'+editMode+'"]');
  if(!img||!remove||!submit)return;
  img.hidden=remove.hidden=!draft.photo;
  if(draft.photo)img.src=draft.photo;else img.removeAttribute('src');
@@ -44,7 +45,7 @@ async function pickCompletionPhoto(file){
  $('completionStatus').textContent='正在處理照片…';
  try{
   const photo=await jpegForUpload(file);if(draft!==completionDraft||job!==draft.job)return;
-  draft.photo=photo;$('completionStatus').textContent='已附完工照片，可重拍、換照片或移除。';
+  draft.photo=photo;$('completionStatus').textContent='已附照片，可重拍、換照片或移除。';
  }catch{
   if(draft!==completionDraft||job!==draft.job)return;
   $('completionStatus').textContent=draft.photo?'新照片讀取失敗，已保留原照片。':'讀不到這張照片，可重拍或從相簿另選。';
@@ -61,20 +62,20 @@ const pendingLabel=t=>t.change?.type==='transfer'?'改派':t.change?.type==='app
 const transferable=t=>['new','active','blocked'].includes(t.status)&&!t.change;
 const currentTicket=()=>archiveTicket?.id===current?archiveTicket:tasks.find(t=>t.id===current);
 function openTicket(id,archived=null){
- if(!archived&&!tasks.some(t=>t.id===id))return;archiveTicket=archived;
+ if(!archived&&!tasks.some(t=>t.id===id))return;archiveTicket=archived;acceptNotice='';
  current=id;detailTrigger=id;detailOpener=document.activeElement;editMode=confirming='';transferOptions=[];
  detail();$('detail').showModal();
 }
 $('detail').addEventListener('close',()=>{
  clearDetailMedia();
- editMode=confirming='';transferOptions=[];archiveTicket=null;completionDraft=null;
+ editMode=confirming='';transferOptions=[];archiveTicket=null;completionDraft=null;acceptNotice='';
  if(detailOpener?.isConnected)detailOpener.focus({preventScroll:true});
  else Array.from($('list').children).find(b=>b.dataset.id===detailTrigger)?.focus({preventScroll:true});
 });
 function detail(){
  clearDetailMedia();
  const t=currentTicket();if(!t)return;
- completionDraft=editMode==='review'?{photo:'',pending:false,job:0}:null;
+ completionDraft=(editMode==='review'||editMode==='note'&&actingAsAssignee(t)&&['active','blocked'].includes(t.status))?{photo:'',pending:false,job:0}:null;
  $('taskTitle').textContent=t.title;$('taskRef').textContent=t.id+' · 工單';
  $('detail').dataset.marker=detailColors.some(([key])=>key===t.marker)?t.marker:'';
  const src=t.schedule, due=deadline(t,day(),SGUT_CYCLE.time(new Date()));
@@ -85,10 +86,11 @@ function detail(){
  let next='';
  if(editable){
   if(choosing){
-   if(staffUser&&t.status==='new')next=coreButton('accept','接單','key next-step');
+   if(staffUser&&t.status==='new')next=coreButton('accept:next','接單並看下一件','key next-step');
    else if(verify&&t.status==='review'&&!t.change)next=coreButton('confirm:close','驗收結案','key next-step');
    else if(staffWorking||admin&&!t.change)next=coreButton('mode:note',staffWorking?'回報進度':'新增備註','key next-step');
   }
+  if(next.includes('accept:next'))primary.push(coreButton('accept','只接這件'));
   if(!next.includes('mode:note'))primary.push(coreButton('mode:note','備註'));
   primary.push(coreButton(t.change?'mode:pending':'mode:appointment','改約'));
   if(staffWorking){
@@ -139,8 +141,8 @@ function detail(){
    if(editMode==='reschedule')fields='<label for="newDue">新完成期限</label><input type="date" id="newDue" min="'+day()+'">';
    const reason=['appointment','transfer','return','reschedule'].includes(editMode);
    const min=['note','appointment','transfer'].includes(editMode);
-   if(editMode==='review')fields+=completionControls;
    fields+='<label for="progress">'+(reason?'原因／說明':'備註內容')+'</label><textarea id="progress" rows="3" maxlength="240"'+(min?' aria-describedby="detailMin"':'')+'></textarea>'+(min?'<p class="muted detail-min" id="detailMin">至少五個字。</p>':'');
+   if(completionDraft)fields+=completionControls;
   }
   if(title)editor='<section class="ticket-editor" aria-label="'+esc(title)+'" tabindex="-1"><h3>'+esc(title)+'</h3><p class="muted">'+esc(hint)+'</p>'+fields+'<div class="ticket-submit-row">'+coreButton(editMode,submit,editMode==='return'?'caution':'key')+detailsButton('cancel','取消')+'</div></section>';
  }
@@ -154,9 +156,9 @@ function detail(){
  }
  const original=t.hasPhoto?'<div><button id="togglePhoto" class="ticket-inline" type="button" aria-expanded="false">查看派單照片</button><img id="detailPhoto" class="detailpic" hidden alt="派單照片"></div>':'';
  const media=src?'<details class="ticket-attachments"><summary>排程來源</summary><div><p>定期開單：'+esc(src.openAt)+'</p>'+(src.checklist?'<p class="schedule-note">'+esc(src.checklist)+'</p>':'')+(src.checkId?'<p>原檢查表：'+esc(src.checkId)+'</p>':'')+(src.checkUrl?.startsWith('https://')?'<a href="'+esc(src.checkUrl)+'" target="_blank" rel="noopener noreferrer">開啟原檢查表</a>':'')+'</div></details>':'';
- const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p>'+(x.evidence?'<details><summary>查看這次完工照片</summary><img loading="lazy" class="detailpic" alt="完工照片" data-media="'+photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence))+'"></details>':'')+'<time>'+esc(x.time)+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time></li>';
+ const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p>'+(x.evidence?'<details><summary>查看這次回報的照片</summary><img loading="lazy" class="detailpic" alt="回報照片" data-media="'+photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence))+'"></details>':'')+'<time>'+esc(x.time)+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time></li>';
  const recent=logs.slice(0,3).map(fmt).join(''), older=logs.slice(3).map(fmt).join('');
- $('detailBody').innerHTML='<div class="ticket-facts"><div class="ticket-status">'+badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+
+ $('detailBody').innerHTML=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+'<div class="ticket-facts"><div class="ticket-status">'+badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'')+
   '<span class="ticket-fact-label">'+esc(SGUT_CATEGORIES.label(t.category))+' · '+esc(t.owner)+'</span></div>'+(t.collaborators?.length?'<p><strong>協辦</strong> '+esc(t.collaborators.map(p=>p.label).join('、'))+'</p>':'')+
   '<div class="ticket-dates"><span><strong>預約</strong> '+esc(t.appointment||'未設定')+'</span><span><strong>期限</strong> '+esc(t.due)+(src?.dueTime?' '+esc(src.dueTime):'')+'</span></div></div>'+
   (t.location?'<p><strong>地點</strong> '+esc(t.location)+'</p>':'')+(t.instruction?'<details><summary>詳細說明</summary><p class="ticket-instruction">'+esc(t.instruction)+'</p></details>':'')+original+
@@ -189,14 +191,15 @@ $('detailBody').onclick=async e=>{
   const draft=completionDraft;if(!draft||updating)return;
   if(evidence.dataset.evidence==='remove'){
    draft.job++;draft.pending=false;draft.photo='';drawCompletionPhoto(draft);
-   $('completionStatus').textContent='已移除照片。';$('detailBody').querySelector('[data-evidence="camera"]').focus();
+   $('completionStatus').textContent='已移除照片。';$('detailBody').querySelector('#completionMenu summary').focus();
   }else{
    const input=$(evidence.dataset.evidence==='camera'?'completionCamera':'completionPhoto');
-   input.value='';input.click();
+   input.value='';$('completionMenu').open=false;$('completionMenu').querySelector('summary').focus();input.click();
   }
   return;
  }
- const b=e.target.closest('[data-step]');if(!b||updating)return;const step=b.dataset.step,t=currentTicket();if(!t)return;
+ const b=e.target.closest('[data-step]');if(!b||updating)return;const continueAccept=b.dataset.step==='accept:next',step=continueAccept?'accept':b.dataset.step,t=currentTicket();if(!t)return;
+ if(continueAccept&&(!actingAsAssignee(t)||t.status!=='new'))return;
  const mention=message=>{$('detailError').textContent=message;};
  if(step==='special:reminder'){
   if(!guardDraft())return;
@@ -213,8 +216,7 @@ $('detailBody').onclick=async e=>{
    catch(e){mention(e.message);return;}finally{b.disabled=false;}
    if(! $('detail').open||current!==id)return;
   }
-  editMode=mode;confirming='';detail();
-  if(mode==='review'){$('detailBody').querySelector('.ticket-editor')?.focus();return;}
+  editMode=mode;confirming='';acceptNotice='';detail();
   ($('rebookAt')||$('transferTo')||$('progress')||$('newCategory')||$('detailBody').querySelector('[name=ticketColor],.ticket-editor[tabindex]'))?.focus();return;
  }
  if(step.startsWith('confirm:')){
@@ -224,7 +226,7 @@ $('detailBody').onclick=async e=>{
   if(!guardDraft())return;editMode=confirming='';detail();($('detailBody').querySelector('.ticket-main-button')||$('detailBody').querySelector('summary'))?.focus();return;
  }
  const note=$('progress')?.value.trim()||'',due=$('newDue')?.value||'',category=$('newCategory')?.value,appointment=$('rebookAt')?.value,owner=$('transferTo')?.value,color=$('detailBody').querySelector('[name=ticketColor]:checked')?.value;
- if(step==='review'&&completionDraft?.pending)return;
+ if(completionDraft?.pending)return;
  if(detailForms[step]&&!note){mention('請填寫說明。');$('progress')?.focus();return;}
  if(['note','appointment','transfer'].includes(step)&&Array.from(note.replace(/\s/g,'')).length<5){mention('請輸入至少五個字。');$('progress')?.focus();return;}
  if(step==='appointment'&&(!appointment||!$('rebookAt').checkValidity())){mention('請填寫有效的預約日期與時間。');$('rebookAt').focus();return;}
@@ -235,11 +237,27 @@ $('detailBody').onclick=async e=>{
  const buttons=Array.from($('detailBody').querySelectorAll('[data-step],[data-evidence]'));buttons.forEach(x=>x.disabled=true);
  const label=b.textContent;b.textContent='處理中…';mention('');
  try{
-  const completionPhoto=step==='review'?completionDraft?.photo||undefined:undefined;
+  const completionPhoto=['review','note'].includes(step)?completionDraft?.photo||undefined:undefined;
   const r=step==='marker'?await api('tickets/'+t.id+'/marker',{color}):await api('tickets/'+t.id,{step,note,due,category,appointment,owner,completionPhoto});
   setBoardData(r);editMode=confirming='';render();
   if(archiveTicket){archiveTicket=r.selected?{...r.selected,closedAt:r.selected.closedAt||archiveTicket.closedAt}:null;if(archiveTicket?.status==='done')updateHistoryEntry(archiveTicket);}
   if(step==='close')invalidateHistory();
+  if(continueAccept&&$('detail').open&&current===t.id){
+   const identity=user;
+   try{
+    const {tickets:pending}=await api('tickets/find?state=new&mine=1');
+    if(user!==identity||!$('detail').open||current!==t.id)return;
+    const next=pending.find(x=>x.id!==t.id&&x.status==='new'&&actingAsAssignee(x));
+    if(next){
+     current=next.id;archiveTicket=next;detailTrigger=next.id;acceptNotice='已接單 '+t.id+'，現在是下一件。';
+     detail();$('detailBody').scrollTop=0;$('detailBody').querySelector('.next-step')?.focus({preventScroll:true});
+     return;
+    }
+    acceptNotice='已接單 '+t.id+'，目前沒有其他待接單。';
+   }catch{acceptNotice='已接單 '+t.id+'，暫時讀不到下一件，可回清單重試。';}
+   if(user!==identity||!$('detail').open||current!==t.id)return;
+   detail();$('detailBody').scrollTop=0;$('detailBody').querySelector('.next-step')?.focus({preventScroll:true});return;
+  }
   if($('detail').open&&current===t.id){if(!currentTicket()){$('detail').close();$('search').focus();}else{
    detail();$('detailBody').scrollTop=0;($('detailBody').querySelector('.ticket-main-button')||$('detailBody').querySelector('summary'))?.focus({preventScroll:true});
   }}

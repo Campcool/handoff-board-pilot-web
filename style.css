@@ -319,3 +319,19 @@ body:has(#workspace:not([hidden])){background:var(--wash);min-height:100vh}
  #reportBoard .report-person-metrics{grid-column:2}
  #reportBoard .report-person-metric{padding:4px 2px}
 }
+/* Composer-style optional attachment, below the text entry. */
+.ticket-editor .completion-media{margin:6px 0 4px;padding:0;background:none;border:0}
+.attachment-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.attachment-line p{color:var(--sub);font-size:.85rem;margin:0}
+.attachment-menu{position:relative}
+.attachment-menu summary{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;list-style:none;background:var(--pale);color:var(--blue);font-size:1.25rem;font-weight:750;cursor:pointer}
+.attachment-menu summary::-webkit-details-marker{display:none}
+.attachment-menu summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.attachment-options{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.attachment-menu[open]{flex-basis:100%}
+.completion-media #completionPreview{max-height:126px;max-width:100%;object-fit:contain;border-radius:8px;margin:6px 0}
+.report-person-progress{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.79rem;color:#4e6679;font-weight:500;font-variant-numeric:tabular-nums;align-items:center}
+.report-person-metric[data-kind=review][data-has-count=true]{background:#e9f1fb}
+.report-person-metric[data-kind=review][data-has-count=true] .report-person-value{color:#234f82}
+.report-person-metric[data-kind=closed][data-has-count=true] .report-person-value{color:#146348}
+.accept-receipt{padding:8px 10px;background:var(--proceed-soft);color:var(--proceed);border-radius:8px;font-size:.9rem;font-weight:700;margin:0 0 10px}
