@@ -416,3 +416,36 @@ body:has(#workspace:not([hidden])){background:var(--wash);min-height:100vh}
 .archive-option-grid input{appearance:auto;width:1.05rem;height:1.05rem;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--blue)}
 .archive-handler-help,#archiveHandlersStatus,.archive-filter-help,.history-scope{font-size:.82rem;color:var(--sub);line-height:1.5;margin:4px 0 8px}
 #archiveHandlersStatus:empty{display:none}
+
+/* B: progress first. Keep job instructions visible and auxiliary information folded. */
+.ticket-detail #taskRef{margin:0 0 .35rem;min-width:0}
+.ticket-detail #taskTitle{font-weight:850}
+.ticket-detail .sheet-body{min-width:0}
+.ticket-detail .detail-latest,.ticket-detail .detail-key-facts>div,.ticket-detail .detail-job{padding:.68rem .8rem;background:var(--archive-surface,#f3f7fc);border:1px solid var(--line);border-radius:11px;min-width:0}
+.ticket-detail .detail-latest h3,.ticket-detail .detail-job h3{margin:0 0 .36rem;font-size:.94rem;font-weight:800}
+.ticket-detail .detail-latest>p{margin:0}
+.ticket-detail ol.timeline{list-style:none;margin:.24rem 0 0;padding-inline-start:.7rem}
+.ticket-detail .detail-latest .timeline{border-inline-start-color:#d7a344}
+.ticket-detail .timeline li{margin:0;padding:.2rem 0 .35rem;overflow-wrap:anywhere}
+.ticket-detail .timeline li p{margin:0;line-height:1.56;white-space:pre-wrap}
+.ticket-detail .timeline li time{display:block;margin-top:.16rem;font-size:.78rem;color:var(--sub);line-height:1.42}
+.ticket-detail .detail-key-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin:.65rem 0}
+.ticket-detail dl dt{font-weight:550;color:var(--sub);font-size:.8rem}
+.ticket-detail dd{margin:0;min-width:0;font-weight:750;overflow-wrap:anywhere}
+.ticket-detail .detail-job{margin:.65rem 0;background:transparent}
+.ticket-detail .detail-meta{margin:0}
+.ticket-detail .detail-meta>div{display:grid;grid-template-columns:5em minmax(0,1fr);gap:.45rem;padding:.28rem 0;align-items:baseline}
+.ticket-detail .detail-job p{margin:.4rem 0 0;line-height:1.58}
+.ticket-detail .detail-folds{margin-top:.55rem}
+.ticket-detail .detail-fold{border-bottom:1px solid var(--line)}
+.ticket-detail .detail-fold summary,.ticket-detail .detail-evidence summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.45rem;color:var(--ink);font-weight:700;list-style:none}
+.ticket-detail .detail-fold summary::-webkit-details-marker,.ticket-detail .detail-evidence summary::-webkit-details-marker{display:none}
+.ticket-detail .detail-fold summary::after,.ticket-detail .detail-evidence summary::after{content:'⌄';margin-inline-start:auto;color:var(--sub)}
+.ticket-detail .detail-fold[open]>summary::after,.ticket-detail .detail-evidence[open]>summary::after{transform:rotate(180deg)}
+.ticket-detail .detail-fold summary span{color:var(--sub);font-size:.8rem;font-weight:550}
+.ticket-detail .detail-fold-body,.ticket-detail .detail-fold[open]>.timeline{padding-bottom:.65rem}
+.ticket-detail .detail-fold img.detailpic{margin:0 0 .7rem}
+.ticket-detail .ticket-next-hint{margin:.35rem 0 0}
+.ticket-detail .ticket-next + .ticket-control{border-bottom:0}
+.ticket-detail .ticket-control:has(.ticket-special:only-child){justify-content:flex-end}
+.ticket-detail #detailError:empty{display:none}
