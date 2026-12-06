@@ -50,7 +50,7 @@ async function loadDailyPage(row,drawer=null){
    button.className='report-case-line';
    const title=document.createElement('strong'),meta=document.createElement('span');
    title.textContent=t.title;
-   meta.textContent=[typeof t.category==='string'?SGUT_CATEGORIES.label(t.category):'',text].filter(Boolean).join(' · ');
+   meta.textContent=[typeof t.category==='string'?SGUT_CATEGORIES.label(t.category):'',drawer?'':text].filter(Boolean).join(' · ');
    button.replaceChildren(title,meta);
    button.dataset.key=t.id;return button;
   });

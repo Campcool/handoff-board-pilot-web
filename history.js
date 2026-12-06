@@ -1,7 +1,7 @@
 'use strict';
 const appearanceKey='sgut-board-appearance-v1';
 let settings={theme:'mist',history:'collapsed'};
-try{const saved=JSON.parse(localStorage.getItem(appearanceKey)||'{}');if(['mist','paper','sage'].includes(saved.theme))settings.theme=saved.theme;if(['collapsed','expanded','hidden'].includes(saved.history))settings.history=saved.history;}catch{}
+try{const saved=JSON.parse(localStorage.getItem(appearanceKey)||'{}');if(['mist','paper','sage'].includes(saved.theme))settings.theme=saved.theme;if(['collapsed','expanded'].includes(saved.history))settings.history=saved.history;}catch{}
 let historyItems=[],historyToken=0,historyMore=false,historyOffset=0,historyTimer,historyIdentity=null,historyKey='';
 let archivePeopleIdentity=null,archivePeopleLoaded=0,archivePeopleRequest=0;
 function applyBoardTheme(theme){
@@ -11,11 +11,17 @@ function storeAppearance(){try{localStorage.setItem(appearanceKey,JSON.stringify
 applyBoardTheme(settings.theme);$('historyDisplay').value=settings.history;
 $('boardTheme').onchange=e=>{applyBoardTheme(e.target.value);storeAppearance();};
 $('historyDisplay').onchange=e=>{settings.history=e.target.value;storeAppearance();setHistoryDefault();};
-function setHistoryDefault(){
- const panel=$('workHistory');panel.hidden=settings.history==='hidden';panel.open=settings.history==='expanded';
- if(panel.open&&user)loadHistory();
+function showWorkQueue(archive,carryKeyword=false){
+ const pane=$('workHistory'),wasOpen=pane.open&&!pane.hidden;
+ if(archive&&carryKeyword&&!$('historyQuery').value&&$('search').value)$('historyQuery').value=$('search').value;
+ $('activeWorkView').hidden=archive;pane.hidden=!archive;pane.open=archive;
+ $('workPendingView').setAttribute('aria-pressed',String(!archive));$('historyShortcut').setAttribute('aria-pressed',String(archive));
+ if(archive&&!wasOpen&&user)void loadHistory();
+ if(!archive){++historyToken;clearTimeout(historyTimer);}
 }
+function setHistoryDefault(){showWorkQueue(settings.history==='expanded'&&!!user);}
 function resetHistoryView(){
+ $('workUpdated').hidden=true;
  historyIdentity=user;++historyToken;clearTimeout(historyTimer);historyItems=[];historyMore=false;historyOffset=0;historyKey='';
  resetArchivePeople();
  resetFilterForm('archive');$('historyQuery').value='';$('historyRange').value='all';$('historySort').value='recent';
@@ -62,8 +68,8 @@ function historyRow(t){
  return '<button type="button" class="history-row'+(t.marker?' mark-'+esc(t.marker):'')+'" data-archive-id="'+esc(t.id)+'"><span class="history-check" aria-hidden="true">✓</span><span><strong>'+esc(t.title)+'</strong><small>'+esc(t.id)+' · '+esc(t.owner)+' · '+esc(SGUT_CATEGORIES.label(t.category))+'</small></span><span class="history-date">'+esc(historyLabel(t))+'</span></button>';
 }
 function showHistory(){
- $('historyList').innerHTML=historyItems.map(historyRow).join('');
- $('historyMeta').textContent=historyItems.length?'已列出 '+historyItems.length+' 筆歷史工單。':'沒有符合條件的歷史工單。';
+ $('historyList').innerHTML=historyItems.length?historyItems.map(historyRow).join(''):'<div class="work-notice"><strong>沒有符合的已結案工單</strong><p>試試其他關鍵字，或放寬日期和分類條件。</p></div>';
+ $('historyMeta').textContent=historyItems.length?'顯示 '+historyItems.length+' 筆已結案工單':'沒有符合條件的歷史工單。';$('historyMeta').classList.toggle('sr-only',!historyItems.length);
  $('historyMore').hidden=!historyMore;
 }
 async function loadHistory(append=false){
@@ -78,7 +84,7 @@ async function loadHistory(append=false){
  const key=new URLSearchParams(params);key.delete('offset');const signature=key.toString();
  if(!append&&historyKey!==signature){historyItems=[];historyMore=false;historyOffset=0;historyIdentity=null;$('historyList').replaceChildren();$('historyMore').hidden=true;}
  historyKey=signature;
- const more=$('historyMore');more.disabled=true;$('historyMeta').textContent='正在查找歷史交辦…';
+ const more=$('historyMore');more.disabled=true;$('historyMeta').classList.remove('sr-only');$('historyMeta').textContent='正在查找歷史交辦…';
  try{const r=await api('tickets/history?'+params);if(token!==historyToken||user!==identity)return;
   historyIdentity=identity;historyItems=append?[...historyItems,...r.tickets.filter(t=>!historyItems.some(old=>old.id===t.id))]:r.tickets;historyMore=r.more;historyOffset=r.next;showHistory();
  }catch(e){if(token===historyToken&&user===identity)$('historyMeta').textContent=e.message;}
@@ -93,16 +99,8 @@ function updateHistoryEntry(t){
  const old=Array.from($('historyList').children).find(x=>x.dataset.archiveId===t.id);
  if(old){const tmp=document.createElement('template');tmp.innerHTML=historyRow(t);old.replaceWith(tmp.content.firstElementChild);}
 }
-$('workHistory').addEventListener('toggle',e=>{
- if(e.target.open)loadHistory();
- else if(settings.history==='hidden')e.target.hidden=true;
-});
-$('historyShortcut').onclick=()=>{
- const pane=$('workHistory');pane.hidden=false;const wasOpen=pane.open;pane.open=true;
- if(!$('historyQuery').value&&$('search').value)$('historyQuery').value=$('search').value;
- if(wasOpen)loadHistory();
- $('historyQuery').focus();
-};
+$('historyShortcut').onclick=()=>showWorkQueue(true,true);
+$('workPendingView').onclick=()=>showWorkQueue(false);
 $('historyQuery').oninput=()=>{
  ++historyToken;clearTimeout(historyTimer);historyMore=false;$('historyMore').hidden=true;
  historyTimer=setTimeout(()=>loadHistory(),180);

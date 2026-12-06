@@ -3,8 +3,8 @@
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://handoff-pilot-api.charmingchen.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102849">
-<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=24">
-<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=12" defer></script><script src="detail.js?v=11" defer></script><script src="filter-panel.js?v=2" defer></script><script src="history.js?v=2" defer></script><script src="schedules.js?v=14" defer></script><script src="calendar.js?v=8" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
+<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=24"><link rel="stylesheet" href="workbench.css?v=1">
+<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=13" defer></script><script src="detail.js?v=11" defer></script><script src="filter-panel.js?v=3" defer></script><script src="history.js?v=3" defer></script><script src="schedules.js?v=15" defer></script><script src="calendar.js?v=8" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="sgut-app-192.png"><meta name="theme-color" content="#102849">
 </head>
 <body>
@@ -52,38 +52,40 @@
   <nav class="tabs" aria-label="交辦功能"><button type="button" id="boardTab" aria-pressed="true">工作台</button><button type="button" id="calendarTab" aria-pressed="false">日曆</button><button type="button" id="openSchedules" aria-pressed="false" hidden>定期交辦</button></nav>
   <aside id="noticeTicket" class="notice ticket-notice" role="status" hidden><span id="noticeTicketText"></span><button type="button" id="followNoticeTicket" class="primary">切到通知指定角色</button></aside>
   <section class="dashboard" id="normalBoard" aria-label="重點工單">
-    <div class="board-controls" id="boardControls">
-      <button type="button" id="personalReminderSettings" class="secondary" hidden>我的提醒設定</button>
-    </div>
     <section id="myReminders" class="appointment-banner personal-reminders" aria-labelledby="myRemindersTitle" hidden><strong id="myRemindersTitle">我的預約提醒</strong><div id="myReminderItems" aria-live="polite"></div></section>
     <div id="todayAppointments" class="appointment-banner" role="status" hidden></div>
     <section id="reportBoard" class="queue report-board" aria-labelledby="reportTitle" hidden>
       <div class="listhead compact-report-head"><h2 id="reportTitle">同仁工作量</h2><div id="filters" class="compact-report-scope" hidden><label class="sr-only" for="managerStaff">查看視角</label><select id="managerStaff"></select></div></div>
-      <p class="compact-report-help">先點同仁，再點有件數的狀態看工單。</p>
+      <p class="compact-report-help">展開同仁，查看各狀態的工單。</p>
       <div id="reportRows"></div>
-      <details id="reportZeroGroup" class="report-zero-group" hidden><summary><span>無案件與回報紀錄</span><strong id="reportZeroCount"></strong></summary><div id="reportZeroRows"></div></details>
+      <details id="reportZeroGroup" class="report-zero-group" hidden><summary><span>目前無待辦或今日回報</span><strong id="reportZeroCount"></strong></summary><div id="reportZeroRows"></div></details>
     </section>
     <button id="recentDispatch" type="button" class="link" hidden></button>
     <p id="assigneeHint" class="notice" hidden>目前沒有可派單的承辦人。</p>
-    <section class="queue" aria-labelledby="listTitle">
-      <div class="listhead"><div><h2 id="listTitle" tabindex="-1">工單清單</h2><p id="listMeta" aria-live="polite"></p><p id="listOrder">優先顯示逾期、今日到期，再列其他待辦。</p></div><div class="queue-head-actions"><button id="queueReset" class="link" type="button" hidden>回到分類</button><button id="historyShortcut" class="link" type="button" aria-controls="workHistory">歷史速查</button><button id="refresh" class="secondary refresh" type="button" aria-label="重新整理工單">重新整理</button></div></div>
-      <div class="queue-tools"><label class="sr-only" for="search">搜尋工單</label><input id="search" type="search" placeholder="搜尋工單、編號、姓氏或回報" maxlength="80"><div><label class="sr-only" for="categoryFilter">篩選工作分類</label><select id="categoryFilter"></select></div></div>
-      <div id="activeAdvanced" class="advanced-slot"></div>
-      <div id="statusFilters" class="status-filters" role="group" aria-label="依工單狀態篩選"></div>
+    <section id="workDeck" class="queue work-deck" aria-labelledby="workDeckTitle">
+      <header class="work-deck-head"><h2 id="workDeckTitle">工單</h2><div class="work-update"><button type="button" id="personalReminderSettings" class="workspace-utility" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0v6l-2 3h16l-2-3V8zm-8 12h4"/></svg>提醒設定</button><span id="workUpdated" role="status" hidden></span><button id="refresh" class="workspace-utility" type="button" aria-label="重新整理工單" title="重新整理工單"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 12-2l2 5M4 13l2 5a7 7 0 0 0 12-2"/></svg><span id="refreshLabel" class="sr-only">重新整理</span></button></div></header>
+      <nav class="work-views" aria-label="工單檢視"><button id="workPendingView" aria-pressed="true" aria-controls="activeWorkView" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6m-6 4h6m-6 4h3"/></svg>待辦工單</button><button id="historyShortcut" aria-pressed="false" aria-controls="workHistory" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v5H3zM5 10v9h14v-9M10 14h4"/></svg>歷史速查</button></nav>
       <p id="sync" class="sync" role="status" hidden></p>
+      <div id="activeWorkView">
+      <div class="work-results-head"><div><h3 id="listTitle" tabindex="-1">待辦工單</h3><p id="listMeta" aria-live="polite"></p></div><button id="queueReset" class="workspace-utility" type="button" hidden>回到分類</button></div>
+      <div class="work-search"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg><label class="sr-only" for="search">搜尋工單</label><input id="search" type="search" placeholder="搜工單、單號、承辦或回報" maxlength="80"></div>
+      <div class="work-filters"><div class="work-category-filter"><label class="sr-only" for="categoryFilter">篩選工作分類</label><select id="categoryFilter"></select></div><div id="activeAdvanced" class="advanced-slot"></div></div>
+      <div id="queueNotice" class="work-notice" hidden></div>
+      <div id="statusFilters" class="status-filters" role="group" aria-label="依工單狀態篩選"></div>
       <div id="queueDrawers" class="queue-drawers" aria-label="待辦分類"></div>
       <div id="queueResultsHome"><div id="queueResults" hidden><p id="queueReadout" class="drawer-readout" aria-live="polite"></p><div id="list"></div><button id="workMore" type="button" class="secondary" hidden>再看更多待辦</button></div></div>
-    </section>
-    <details id="workHistory" class="queue history-panel">
-      <summary><span><strong>歷史交辦</strong><small>已結案工單，與待辦分開</small></span></summary>
+      </div>
+    <details id="workHistory" class="history-panel work-archive" hidden>
+      <summary class="sr-only" tabindex="-1" aria-hidden="true">歷史速查</summary>
       <div class="history-content">
-        <label class="sr-only" for="historyQuery">搜尋歷史交辦</label><input id="historyQuery" type="search" maxlength="80" placeholder="搜單號、標題、承辦或舊備註">
+        <div class="work-search"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg><label class="sr-only" for="historyQuery">搜尋歷史交辦</label><input id="historyQuery" type="search" maxlength="80" placeholder="搜尋已結案的工單或備註"></div>
         <div class="history-filters"><div><label for="historyRange">結案日期捷徑</label><select id="historyRange"><option value="all">不限日期</option><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></div>
         <div><label for="historySort">排序</label><select id="historySort"><option value="recent">最近結案</option><option value="old">最早結案</option><option value="due">完成期限由近到遠</option><option value="number">工單編號由新到舊</option></select></div></div>
         <div id="archiveAdvanced" class="advanced-slot"></div><p id="historyScope" class="muted history-scope" hidden></p><p id="historyMeta" class="muted" role="status"></p><div id="historyList"></div>
         <button id="historyMore" class="secondary" type="button" hidden>再看更多</button>
       </div>
     </details>
+    </section>
   </section>
   <section id="calendarPage" class="queue calendar-page" aria-labelledby="calendarTitle" hidden>
     <div class="listhead"><div><h1 id="calendarTitle" tabindex="-1">工單日曆</h1></div>
@@ -152,6 +154,6 @@
   </div><div class="sheet-foot"><p class="error" id="scheduleFormError" role="alert"></p><button class="primary submit" id="scheduleSave" type="submit">儲存排程</button></div></form></dialog>
 <dialog class="ticket-detail" id="detail" aria-labelledby="taskTitle"><div class="dialoghead"><div><p id="taskRef" class="ticket-status"></p><h2 id="taskTitle">工單詳情</h2></div><button type="button" class="close" data-close="detail" aria-label="關閉工單詳情">×</button></div><div class="sheet-body" id="detailBody"></div></dialog>
 <dialog id="accountDlg" aria-labelledby="accountTitle"><div class="dialoghead"><h2 id="accountTitle">帳號設定</h2><button type="button" class="close" data-close="accountDlg" aria-label="關閉帳號設定">×</button></div><div class="sheet-body"><p id="who" class="muted"></p>
-<form id="pwForm"><label for="currentPass">目前密碼</label><input id="currentPass" type="password" autocomplete="current-password" required><label for="newPass">新密碼</label><input id="newPass" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><small>請勿使用公司密碼或分機；密碼規則以驗收站提示為準。</small><p id="pwError" class="error" role="alert"></p><button type="submit" class="primary submit">儲存新密碼</button></form><section class="appearance-setting"><h3>工作台外觀</h3><div class="split"><div><label for="boardTheme">色調</label><select id="boardTheme"><option value="mist">霧藍（預設）</option><option value="paper">暖灰白</option><option value="sage">柔綠</option></select></div><div><label for="historyDisplay">歷史交辦</label><select id="historyDisplay"><option value="collapsed">預設收合</option><option value="expanded">預設展開</option><option value="hidden">不顯示，仍可速查</option></select></div></div><p class="muted">外觀和歷史顯示方式記在這台裝置。</p></section><div class="account-actions"><button type="button" id="manage" class="secondary" hidden>管理同仁帳號</button><button type="button" id="logout" class="link">登出</button></div></div></dialog>
+<form id="pwForm"><label for="currentPass">目前密碼</label><input id="currentPass" type="password" autocomplete="current-password" required><label for="newPass">新密碼</label><input id="newPass" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><small>請勿使用公司密碼或分機；可使用 8 位 PIN，或至少 12 字元的密碼。</small><p id="pwError" class="error" role="alert"></p><button type="submit" class="primary submit">儲存新密碼</button></form><section class="appearance-setting"><h3>工作台外觀</h3><div class="split"><div><label for="boardTheme">色調</label><select id="boardTheme"><option value="mist">霧藍（預設）</option><option value="paper">暖灰白</option><option value="sage">柔綠</option></select></div><div><label for="historyDisplay">歷史交辦</label><select id="historyDisplay"><option value="collapsed">預設看待辦工單</option><option value="expanded">預設看歷史速查</option></select></div></div><p class="muted">外觀和歷史顯示方式記在這台裝置。</p></section><div class="account-actions"><button type="button" id="manage" class="secondary" hidden>管理同仁帳號</button><button type="button" id="logout" class="link">登出</button></div></div></dialog>
 <dialog id="manageDlg" aria-labelledby="manageTitle"><div class="dialoghead"><h2 id="manageTitle">同仁帳號</h2><button type="button" class="close" data-close="manageDlg" aria-label="關閉同仁帳號">×</button></div><div class="sheet-body"><p class="muted">重置後，舊密碼和登入會失效。只把新的一次性連結私下交給本人。</p><div id="accountList"></div><p id="oneTime" role="status"></p><button type="button" class="secondary" id="copyInvite" hidden>複製啟用連結</button></div></dialog>
 </body></html>
