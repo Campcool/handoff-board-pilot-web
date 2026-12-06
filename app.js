@@ -87,6 +87,7 @@ function applyWorkScope(params,view=$('managerStaff').value){
   params.set('team','1');
  }
  if(view)params.set('owner',view);
+ if(role!=='staff'&&view&&view===user?.id)params.set('involved','1');
  return params;
 }
 const workPeople=()=>user?.id&&!staff.some(s=>s.id===user.id)?[{id:user.id,label:user.surname||'我'},...staff]:staff;
