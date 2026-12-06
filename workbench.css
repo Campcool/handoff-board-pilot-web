@@ -89,3 +89,10 @@
 #reportBoard .report-person.single-report{border-top:0;padding-top:0}
 #reportBoard .single-report>summary{display:none}
 #reportBoard .report-person-link{margin-block:.08rem .18rem}
+.dispatch-review-choice{margin:.65rem 0;padding:.1rem .55rem;border:1px solid var(--line);border-radius:10px;background:var(--archive-surface,#f6f8fb)}
+.dispatch-review-choice>label{display:flex;align-items:flex-start;gap:.62rem;min-height:44px;margin:0;padding:.58rem .08rem;cursor:pointer}
+.dispatch-review-choice input[type=checkbox]{width:1.12rem;height:1.12rem;flex:0 0 1.12rem;margin:.17rem 0 0;accent-color:#14634c}
+.dispatch-review-choice label strong,.dispatch-review-choice label small{display:block}
+.dispatch-review-choice label strong{font-size:.92rem;color:#173651}
+.dispatch-review-choice label small{font-size:.78rem;line-height:1.45;color:var(--sub);margin-top:.16rem}
+.dispatch-review-choice:has(input:checked){border-color:#7caf9a;background:#edf7f2}

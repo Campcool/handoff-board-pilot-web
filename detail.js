@@ -1,7 +1,9 @@
 'use strict';
 const detailForms={
+ complete:['直接結案','不用送驗收。結案後會移到歷史，並記錄結案人與台北時間。','確認直接結案'],
  note:['新增備註','記下這次的處理進度或交接重點。','儲存備註'],
  appointment:['改約','只調整實際作業預約，不會改完成期限。','儲存改約'],
+ supplement:['補充驗收資料','可以補充說明或附照片，不會改變工單狀態。','儲存驗收補充'],
  review:['送驗收','請說明已完成的內容。通過驗收後才結案。','確認送驗收'],
  return:['退回補件','請說明承辦人需要補上的內容。','確認退回'],
  block:['標記卡關','簡述目前卡在哪裡、需要誰協助。','確認卡關'],
@@ -16,7 +18,7 @@ async function fetchDetailMedia(el,path){
  if(el.dataset.loading||el.getAttribute('src'))return;
  const credential=flowToken;el.dataset.loading='1';
  try{
-  const r=await fetch(flowUrl(path),{headers:flowHeaders(),credentials:'omit',cache:'no-store'});
+  const r=await fetch(flowUrl(teamTicketPath(path)),{headers:flowHeaders(),credentials:'omit',cache:'no-store'});
   if(!r.ok||!r.headers.get('content-type')?.startsWith('image/jpeg'))throw Error();
   const b=await r.blob();if(!el.isConnected||credential!==flowToken)return;
   const url=URL.createObjectURL(b);photoObjectUrls.add(url);el.src=url;
@@ -33,7 +35,7 @@ const completionControls='<section class="completion-media" aria-label="照片�
  '<img id="completionPreview" alt="待送出的照片預覽" hidden></section>';
 function hasDetailDraft(){return Boolean($('progress')?.value.trim()||completionDraft?.photo||completionDraft?.pending);}
 function drawCompletionPhoto(draft){
- const img=$('completionPreview'),remove=$('completionRemove'),submit=$('detailBody').querySelector('.ticket-submit-row [data-step="'+editMode+'"]');
+ const img=$('completionPreview'),remove=$('completionRemove'),submit=$('detailBody').querySelector('.ticket-submit-row [data-step="'+(editMode||confirming)+'"]');
  if(!img||!remove||!submit)return;
  img.hidden=remove.hidden=!draft.photo;
  if(draft.photo)img.src=draft.photo;else img.removeAttribute('src');
@@ -91,44 +93,50 @@ $('detail').addEventListener('close',()=>{
 function detail(){
  clearDetailMedia();
  const t=currentTicket();if(!t)return;
- completionDraft=(editMode==='review'||editMode==='note'&&actingAsAssignee(t)&&['active','blocked'].includes(t.status))?{photo:'',pending:false,job:0}:null;
+ completionDraft=(editMode==='review'||editMode==='supplement'||editMode==='complete'||confirming==='close'&&user?.teamReview||editMode==='note'&&actingAsAssignee(t)&&['active','blocked'].includes(t.status))?{photo:'',pending:false,job:0}:null;
  $('taskTitle').textContent=t.title;
  $('detail').dataset.marker=detailColors.some(([key])=>key===t.marker)?t.marker:'';
  const src=t.schedule, due=deadline(t,day(),SGUT_CYCLE.time(new Date()));
- const live=t.status!=='done',staffUser=actingAsAssignee(t),admin=!staffUser&&['dispatch','lead'].includes(role),collab=!staffUser&&!admin&&isCollaborator(t),reviewer=!staffUser&&role==='reviewer',verify=admin||reviewer;
+ const live=t.status!=='done',staffUser=actingAsAssignee(t),admin=!staffUser&&['dispatch','lead'].includes(role),collab=!staffUser&&!admin&&isCollaborator(t),reviewer=!staffUser&&role==='reviewer',policy=t.reviewAccess,verify=policy?policy.close:admin||reviewer;
  const editable=live&&(staffUser||admin);
  const staffWorking=staffUser&&['active','blocked'].includes(t.status),supplement=staffWorking&&needsSupplement(t);
  const primary=[],choosing=!editMode&&!confirming;
+ const canComplete=policy?.complete&&!t.change&&['active','blocked','review'].includes(t.status);
  let next='';
  if(editable){
   if(choosing){
    if(staffUser&&t.status==='new')next=coreButton('accept:next','接單並看下一件','key next-step');
-   else if(verify&&t.status==='review'&&!t.change)next=coreButton('confirm:close','驗收結案','key next-step');
-   else if(supplement&&t.change?.type!=='transfer')next=coreButton('mode:review','補件後送驗收','key next-step');
+   else if(verify&&!policy?.direct&&t.status==='review'&&!t.change)next=coreButton('confirm:close','驗收結案','key next-step');
+   else if(supplement&&!policy?.direct&&t.change?.type!=='transfer')next=coreButton('mode:review','補件後送驗收','key next-step');
    else if(staffWorking||admin&&!t.change)next=coreButton('mode:note',staffWorking?'回報進度':'新增備註','key next-step');
   }
   if(next.includes('accept:next'))primary.push(coreButton('accept','只接這件'));
   if(!next.includes('mode:note'))primary.push(coreButton('mode:note',supplement?'回報進度':'備註'));
   primary.push(coreButton(t.change?'mode:pending':'mode:appointment','改約'));
-  if(staffWorking&&!next.includes('mode:review')){
+  if(staffWorking&&!policy?.direct&&!next.includes('mode:review')){
    primary.push(t.change?.type==='transfer'?'<button type="button" class="ticket-main-button main" disabled aria-describedby="transferReviewHint">送驗收</button>':coreButton('mode:review','送驗收'));
   }
-  if(verify&&t.status==='review'&&!next.includes('confirm:close'))primary.push(coreButton('confirm:close','驗收結案'));
+  if(verify&&!policy?.direct&&t.status==='review'&&!t.change&&!next.includes('confirm:close'))primary.push(coreButton('confirm:close','驗收結案'));
  
  }
  if(live&&collab)primary.push(coreButton('mode:note','協辦備註'));
- if(live&&reviewer&&t.status==='review') {
+ if(live&&verify&&!policy?.direct&&!admin&&t.status==='review'&&!t.change) {
   if(choosing)next=coreButton('confirm:close','協助驗收結案','key next-step');
   else primary.push(coreButton('confirm:close','協助驗收結案'));
  }
+ if(canComplete){
+  if(choosing&&(!staffWorking||t.status==='review'))next=coreButton('mode:complete','直接結案','key next-step');
+  else primary.push(coreButton('mode:complete','直接結案'));
+ }
+ if(policy?.supplement&&!policy.direct&&t.status==='review')primary.push(coreButton('mode:supplement','補充驗收資料'));
  const special=[];
  if(editable&&transferable(t))special.push(specialRow('mode:transfer',staffUser?'申請改派':'改派承辦人',staffUser?'有人可以接手？先送主管確認。':'換一位主責，原本的進度會保留。','person','blue'));
  if(editable&&admin&&role==='dispatch')special.push(specialRow('mode:categorize','調整分類','讓這件工單出現在正確的分類。','tag','blue'));
  if(staffWorking&&!t.change)special.push(specialRow('mode:reschedule','申請延後或提前期限','改的是完成期限，不是預約時間。','calendar','blue'));
  if(staffUser&&t.appointment&&live)special.push(specialRow('special:reminder','設定提醒','選擇這張工單要提前多久提醒你。','bell','green'));
- if(role!=='manager')special.push(specialRow('mode:marker','加上顏色標記','只有你看得到，不會變更工單狀態。','palette','green'));
+ if(role!=='manager'&&(!user?.teamReview||role!=='staff'||staffUser||collab))special.push(specialRow('mode:marker','加上顏色標記','只有你看得到，不會變更工單狀態。','palette','green'));
  if(staffWorking)special.push(specialRow('mode:block','標記卡關','讓主管知道你遇到什麼、需要誰協助。','flag','amber'));
- if(verify&&t.status==='review')special.push(specialRow('mode:return','退回補件','說明要補什麼，工單會回到承辦人手上。','reply','amber'));
+ if((policy?policy.return:verify)&&t.status==='review')special.push(specialRow('mode:return','退回補件','說明要補什麼，工單會回到承辦人手上。','reply','amber'));
  const specialControl=special.length?'<details class="ticket-special"><summary><span class="special-dots" aria-hidden="true">···</span>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>':'';
  const stateStrip=staffUser&&t.status==='new'?'<p class="ticket-next-hint">先接單，再回報進度或送驗收。</p>':'';
  const pending=t.change?'<div class="ticket-state"><div><strong>待確認：'+pendingLabel(t)+'</strong><p class="ticket-request-value">'+esc(t.change.label||t.change.appointment||t.change.due)+'</p><p class="ticket-request-note">'+esc(t.change.note)+'</p></div>'+
@@ -160,23 +168,23 @@ function detail(){
    if(editMode==='reschedule')fields='<label for="newDue">新完成期限</label><input type="date" id="newDue" min="'+day()+'">';
    const reason=['appointment','transfer','return','reschedule'].includes(editMode);
    const min=['note','appointment','transfer'].includes(editMode);
-   const prompts={note:'例如：已完成哪一步，接下來要做什麼？',appointment:'例如：需等廠商到場，改約下午。',transfer:'說明為什麼改派，以及要交接的事。',review:'寫下完成項目與驗收時要確認的地方。',return:'寫下缺少的資料或要重做的項目。',block:'寫下卡在哪裡、需要誰協助。',reschedule:'說明要改期限的原因。'};
-   fields+='<label for="progress">'+(reason?'原因與說明':editMode==='review'?'完工說明':editMode==='block'?'卡關原因':'這次的進度')+'</label><textarea id="progress" rows="4" maxlength="240" placeholder="'+esc(prompts[editMode]||'')+'"'+(min?' aria-describedby="detailMin"':'')+'></textarea><div class="detail-input-guide"><span id="detailMin">'+(min?'至少 5 個字':'')+'</span><span id="detailCount">0 / 240</span></div>';
+   const prompts={complete:'例如：更換完成，現場已確認。',supplement:'例如：已現場比對，補上完工照片。',note:'例如：已完成哪一步，接下來要做什麼？',appointment:'例如：需等廠商到場，改約下午。',transfer:'說明為什麼改派，以及要交接的事。',review:'寫下完成項目與驗收時要確認的地方。',return:'寫下缺少的資料或要重做的項目。',block:'寫下卡在哪裡、需要誰協助。',reschedule:'說明要改期限的原因。'};
+   fields+='<label for="progress">'+(reason?'原因與說明':editMode==='review'?'完工說明':editMode==='supplement'?'驗收補充說明':editMode==='complete'?'結案說明（選填）':editMode==='block'?'卡關原因':'這次的進度')+'</label><textarea id="progress" rows="4" maxlength="240" placeholder="'+esc(prompts[editMode]||'')+'"'+(min?' aria-describedby="detailMin"':'')+'></textarea><div class="detail-input-guide"><span id="detailMin">'+(min?'至少 5 個字':'')+'</span><span id="detailCount">0 / 240</span></div>';
    if(completionDraft)fields+=completionControls;
   }
   if(title)editor='<section class="ticket-editor" aria-label="'+esc(title)+'" tabindex="-1"><h3>'+esc(title)+'</h3><p class="muted">'+esc(hint)+'</p>'+fields+'<div class="ticket-submit-row">'+coreButton(editMode,submit,editMode==='return'?'caution':'key')+detailsButton('cancel','取消')+'</div></section>';
  }
  if(confirming){
   const m={
-   close:['確認結案','這張工單會完成驗收，後續只保留歷程。'],
+   close:['確認結案','結果會記為通過。驗收人與台北時間由系統自動記錄。'],
    approve:['確認同意'+pendingLabel(t),t.change?.type==='transfer'?'新承辦：'+t.change.label:'新時間：'+(t.change?.appointment||t.change?.due||'')],
    decline:['確認退回'+pendingLabel(t),'保留目前的承辦與時程。']
   }[confirming];
-  if(m)editor='<section class="ticket-editor" aria-label="'+m[0]+'"><h3>'+m[0]+'</h3><p>'+esc(m[1])+'</p><div class="ticket-submit-row">'+coreButton(confirming,m[0],confirming==='decline'?'caution':'key')+detailsButton('cancel','返回')+'</div></section>';
+  if(m)editor='<section class="ticket-editor" aria-label="'+m[0]+'"><h3>'+m[0]+'</h3><p>'+esc(m[1])+'</p>'+(confirming==='close'&&user?.teamReview?'<label for="progress">驗收說明（選填）</label><textarea id="progress" rows="3" maxlength="240" placeholder="例如：現場確認設備運作正常"></textarea><div class="detail-input-guide"><span></span><span id="detailCount">0 / 240</span></div>'+completionControls:'')+'<div class="ticket-submit-row">'+coreButton(confirming,m[0],confirming==='decline'?'caution':'key')+detailsButton('cancel','返回')+'</div></section>';
  }
  const original=t.hasPhoto?'<details class="detail-fold"><summary>派單照片</summary><img class="detailpic" alt="派單照片" data-media="'+esc(photoUrl(t))+'"></details>':'';
  const source=src?'<details class="detail-fold"><summary>排程來源</summary><div class="detail-fold-body"><p>定期開單：'+esc(src.openAt)+'</p>'+(src.checklist?'<p class="schedule-note">'+esc(src.checklist)+'</p>':'')+(src.checkId?'<p>原檢查表：'+esc(src.checkId)+'</p>':'')+(src.checkUrl?.startsWith('https://')?'<a href="'+esc(src.checkUrl)+'" target="_blank" rel="noopener noreferrer">開啟原檢查表</a>':'')+'</div></details>':'';
- const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p><time>'+esc(x.time)+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time>'+(x.evidence?'<details class="detail-evidence"><summary>查看這次回報的照片</summary><img loading="lazy" class="detailpic" alt="回報照片" data-media="'+esc(photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence)))+'"></details>':'')+'</li>';
+ const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p><time>'+esc(x.time)+(x.actorLabel?' · '+esc(x.actorLabel):'')+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time>'+(x.evidence?'<details class="detail-evidence"><summary>查看這次回報的照片</summary><img loading="lazy" class="detailpic" alt="回報照片" data-media="'+esc(photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence)))+'"></details>':'')+'</li>';
  const latest=logs[0],older=logs.slice(1);
  $('detail').classList.toggle('editing-ticket',Boolean(editor));
  $('taskRef').innerHTML=badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'');
@@ -184,13 +192,13 @@ function detail(){
  const dueText=t.due?t.due+(src?.dueTime?' '+src.dueTime:''):'未設定';
  const facts='<dl class="detail-key-facts">'+fact('主責人',t.owner||'未指定')+fact('完成期限',dueText)+'</dl>';
  const job=(t.instruction||t.location||t.appointment)?'<section class="detail-job" aria-label="交辦內容"><h3>交辦內容</h3><dl class="detail-label-rows">'+(t.location?fact('作業地點',t.location):'')+(t.appointment?fact('預約時間',t.appointment):'')+'</dl>'+(t.instruction?'<p class="ticket-instruction">'+esc(t.instruction)+'</p>':'')+'</section>':'';
- const extra='<details class="detail-fold"><summary>案件資訊</summary><dl class="detail-label-rows detail-fold-body">'+fact('分類',SGUT_CATEGORIES.label(t.category))+(t.collaborators?.length?fact('協辦人',t.collaborators.map(p=>p.label).join('、')):'')+(!t.appointment?fact('預約時間','未設定'):'')+fact('工單號',t.id)+'</dl></details>';
+ const extra='<details class="detail-fold"><summary>案件資訊</summary><dl class="detail-label-rows detail-fold-body">'+fact('分類',SGUT_CATEGORIES.label(t.category))+(policy?fact('結案方式',policy.requiresReview?'需回報驗收':'直接結案'):'')+(t.collaborators?.length?fact('協辦人',t.collaborators.map(p=>p.label).join('、')):'')+(!t.appointment?fact('預約時間','未設定'):'')+fact('工單號',t.id)+'</dl></details>';
  const prior=older.length?'<details class="detail-fold"><summary>較早的歷程 <span>'+older.length+' 筆</span></summary><ol class="timeline">'+older.map(fmt).join('')+'</ol></details>':'';
  const controls=(primary.length||specialControl)?'<div class="ticket-control">'+(primary.length?'<div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>':'')+specialControl+'</div>':'';
  const overview=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+
   '<section class="detail-latest" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">最新進度</h3>'+
   (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+job+
-  (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':'')+
+  (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':'')+(policy&&!policy.direct&&t.status==='review'&&!verify?'<p class="ticket-view-only">'+(staffUser?'已送驗收，不能自行結案。':t.reviewAccess.direct?'此視角無驗收權。':'這張工單需由主管或指定驗收人確認。')+'</p>':'')+
   (supplement?'<p class="ticket-supplement-reason"><strong>待補件</strong><br>'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
   pending+(next?'<div class="ticket-next" aria-label="建議的下一步">'+next+stateStrip+'</div>':'')+
   controls;
@@ -232,11 +240,11 @@ $('detailBody').onclick=async e=>{
   }
   recover.disabled=true;recoveryTicket=null;apply.hidden=true;box.textContent='正在核對工單…';
   try{
-   const {ticket}=await api('tickets/'+encodeURIComponent(original.id));
+   const {ticket}=await api(teamTicketPath('tickets/'+encodeURIComponent(original.id)));
    if(!recover.isConnected||user!==identity||current!==original.id)return;
    if(!ticket){box.textContent='看不到這張工單。請先保留這次填寫的內容。';return;}
    const same=Number.isInteger(ticket.revision)&&ticket.ownerId===original.ownerId&&ticket.status===original.status&&JSON.stringify(ticket.change)===JSON.stringify(original.change);
-   const draftMode=['note','review'].includes(editMode)&&same&&actingAsAssignee(ticket)&&['active','blocked'].includes(ticket.status);
+   const draftMode=same&&(['note','review'].includes(editMode)&&actingAsAssignee(ticket)&&['active','blocked'].includes(ticket.status)||editMode==='complete'&&ticket.reviewAccess?.complete&&['active','blocked','review'].includes(ticket.status)||ticket.status==='review'&&(editMode==='supplement'&&ticket.reviewAccess?.supplement||confirming==='close'&&ticket.reviewAccess?.close));
    if(draftMode){recoveryTicket=ticket;apply.hidden=false;}
    box.textContent='最新狀態：'+(labels[ticket.status]||ticket.status)+'，主責 '+ticket.owner+'。'+(draftMode?'可用最新版本繼續，草稿不會丟失。':'不會自動改派或送出；請先保留草稿，再依最新狀態處理。');
   }catch(err){
@@ -285,7 +293,8 @@ $('detailBody').onclick=async e=>{
  }
  const note=$('progress')?.value.trim()||'',due=$('newDue')?.value||'',category=$('newCategory')?.value,appointment=$('rebookAt')?.value,owner=$('transferTo')?.value,color=$('detailBody').querySelector('[name=ticketColor]:checked')?.value;
  if(completionDraft?.pending)return;
- if(detailForms[step]&&!note){mention('請填寫說明。');$('progress')?.focus();return;}
+ if(step==='supplement'&&!completionDraft?.photo&&Array.from(note.replace(/\s/g,'')).length<5){mention('請輸入至少五個字的說明，或附上照片。');$('progress')?.focus();return;}
+ if(detailForms[step]&&!['supplement','complete'].includes(step)&&!note){mention('請填寫說明。');$('progress')?.focus();return;}
  if(['note','appointment','transfer'].includes(step)&&Array.from(note.replace(/\s/g,'')).length<5){mention('請輸入至少五個字。');$('progress')?.focus();return;}
  if(step==='appointment'&&(!appointment||!$('rebookAt').checkValidity())){mention('請填寫有效的預約日期與時間。');$('rebookAt').focus();return;}
  if(step==='transfer'&&!owner){mention('請選擇新承辦人。');$('transferTo').focus();return;}
@@ -296,14 +305,14 @@ $('detailBody').onclick=async e=>{
  const label=b.textContent;b.textContent='處理中…';mention('');
  $('detailRecovery').hidden=true;recoveryTicket=null;
  try{
-  const completionPhoto=['review','note'].includes(step)?completionDraft?.photo||undefined:undefined;
+  const completionPhoto=['review','note','supplement','close','complete'].includes(step)?completionDraft?.photo||undefined:undefined;
   const payload={step,note,due,category,appointment,owner,completionPhoto};
   const signature=JSON.stringify([t.id,payload]);
   if(step!=='marker'&&detailMutation?.signature!==signature)detailMutation={signature,key:crypto.randomUUID()};
-  const r=step==='marker'?await api('tickets/'+t.id+'/marker',{color}):await api('tickets/'+t.id,{...payload,writeKey:detailMutation.key,expectedRevision:t.revision});
+  const r=step==='marker'?await api('tickets/'+t.id+'/marker',{color}):await api(teamTicketPath('tickets/'+t.id),{...payload,writeKey:detailMutation.key,expectedRevision:t.revision});
   detailMutation=null;setBoardData(r);editMode=confirming='';render();
   if(archiveTicket){archiveTicket=r.selected?{...r.selected,closedAt:r.selected.closedAt||archiveTicket.closedAt}:null;if(archiveTicket?.status==='done')updateHistoryEntry(archiveTicket);}
-  if(step==='close')invalidateHistory();
+  if(['close','complete'].includes(step))invalidateHistory();
   if(continueAccept&&$('detail').open&&current===t.id){
    const identity=user;
    try{
