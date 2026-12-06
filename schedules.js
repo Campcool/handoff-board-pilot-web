@@ -82,21 +82,48 @@ function reportWorkload(group){
  const replied=known?Math.min(working,count(group.workingReplied)):null;
  return {replied,waiting:known?working-replied:null,unaccepted:count(group.new),review:count(group.review),closed:group.closedToday==null?(group.ownerId?null:0):count(group.closedToday)};
 }
-function renderReportSummary(summary,person,group){
- const {replied,waiting,unaccepted,review,closed}=reportWorkload(group);
+function reportEntries({replied,waiting,unaccepted,review,closed}){
+ return [['unaccepted','待接單',unaccepted],['waiting','待回報',waiting],['review','待驗收',review],['replied','已回報',replied],['closed','今日結案',closed]];
+}
+function renderReportSummary(row,person,entries){
+ const summary=row.firstElementChild;
  const el=(tag,className,text)=>{const node=document.createElement(tag);node.className=className;if(text!=null)node.textContent=text;return node;};
- const header=el('span','report-person-head'),name=el('strong','report-name',person.label);
- header.append(name);
- const metrics=el('span','report-person-metrics'), progress=el('span','report-person-progress');
- for(const [key,label,value] of [['unaccepted','待接單',unaccepted],['review','待驗收',review],['closed','今日結案',closed]]){
-  const metric=el('span','report-person-metric');metric.dataset.kind=key;
-  metric.dataset.hasCount=String(value>0);
-  metric.append(el('strong','report-person-value',value===null?'—':String(value)),el('span','report-person-label',label));
-  metrics.append(metric);
+ const name=el('strong','report-name',person.label),metrics=el('span','report-compact-metrics');
+ for(const [kind,label,value] of entries){
+  if(!(value>0))continue;
+  const chip=el('span','report-compact-chip',label+' '+value);chip.dataset.kind=kind;
+  metrics.append(chip);
  }
- progress.append(el('span','report-today-replied','已回報 '+(replied??'—')),el('span',waiting>0?'report-today-waiting report-follow':'report-today-waiting','待回報 '+(waiting??'—')));
- header.append(progress);
- summary.replaceChildren(header,metrics);
+ if(entries.some(([, ,v])=>v===null))metrics.append(el('span','report-compact-missing','部分統計暫缺'));
+ summary.replaceChildren(name,metrics);
+ let breakdown=row.querySelector('.report-full-breakdown');
+ if(!breakdown){breakdown=el('p','report-full-breakdown');summary.after(breakdown);}
+ breakdown.textContent=entries.map(([,label,v])=>label+' '+(v??'—')).join('　');
+}
+function syncPersonReport(visible,groups,active,idle,fold){
+ const focused=document.activeElement,focusedRow=focused?.closest('.report-person');
+ const existing=new Map([...active.children,...idle.children].map(row=>[row.dataset.group,row]));
+ const people=new Map(groups.map(g=>[g.ownerId,g]));
+ const wanted=new Set(visible.map(s=>s.id));let missingFocus=false;
+ for(const [key,row] of existing)if(!wanted.has(key)){if(row===focusedRow)missingFocus=true;row.remove();}
+ let activeIndex=0,countZero=0;
+ for(const person of visible){
+  const entries=reportEntries(reportWorkload(people.get(person.id)||{})),isZero=entries.every(([, ,v])=>v===0);
+  const target=isZero?idle:active,at=target.children[isZero?countZero:activeIndex]||null;
+  const row=existing.get(person.id)||dailyPerson(target,person.id);
+  if(row!==at)target.insertBefore(row,at);
+  if(isZero)countZero++;else activeIndex++;
+  renderReportSummary(row,person,entries);
+  if(row.open)loadDailyPage(row);
+ }
+ fold.hidden=countZero===0;
+ $('reportZeroCount').textContent=countZero+' 人';
+ if(!countZero)fold.open=false;
+ if(missingFocus||!countZero&&focused===fold.firstElementChild)$('managerStaff').focus({preventScroll:true});
+ else if(focusedRow?.isConnected&&document.activeElement!==focused){
+  const inCollapsedGroup=idle.contains(focusedRow)&&!fold.open;
+  (inCollapsedGroup?fold.firstElementChild:focused?.isConnected?focused:focusedRow.firstElementChild)?.focus({preventScroll:true});
+ }
 }
 async function renderReport(today){
  if(!user)return;
@@ -104,9 +131,9 @@ async function renderReport(today){
  if(dailyKey===key&&dailyUser===user)return;
  const changed=scope!==dailyScope||dailyUser!==user;
  dailyKey=key;dailyScope=scope;dailyUser=user;const identity=user,revision=++dailyRevision;
- const banner=$('todayAppointments'),people=$('reportRows');
+ const banner=$('todayAppointments'),people=$('reportRows'),idle=$('reportZeroRows'),fold=$('reportZeroGroup');
  dailyError=false;
- if(changed){clearCommandPriority();banner.hidden=true;banner.replaceChildren();people.replaceChildren();dailyTotals=null;}
+ if(changed){clearCommandPriority();banner.hidden=true;banner.replaceChildren();people.replaceChildren();idle.replaceChildren();fold.hidden=true;fold.open=false;dailyTotals=null;}
  $('reportBoard').hidden=role==='staff';
  try{
   const {groups}=await api('tickets/daily?'+params);
@@ -118,13 +145,8 @@ async function renderReport(today){
   if(!banner.hidden&&appointments.open)loadDailyPage(appointments);
   if(role!=='staff'){
    const visible=staff.filter(s=>!params.get('owner')||params.get('owner')===s.id);
-   for(const child of Array.from(people.children))if(!visible.some(s=>s.id===child.dataset.group))child.remove();
-   if(!people.children.length)people.replaceChildren();
-   for(const person of visible){
-    const group=groups.find(g=>g.ownerId===person.id)||{},row=dailyPerson(people,person.id);
-    renderReportSummary(row.firstElementChild,person,group);
-    if(row.open)loadDailyPage(row);
-   }
+   for(const node of [...people.childNodes])if(node.nodeType===3)node.remove();
+   syncPersonReport(visible,groups,people,idle,fold);
   }
   void refreshCommandPriority(identity,scope,revision,today);
   if(drawerOpen&&dailyTotals[drawerOpen]===0){drawerOpen='';filter='all';kickWorkSearch();}
@@ -132,7 +154,7 @@ async function renderReport(today){
  }catch(e){
   if(user!==identity||revision!==dailyRevision)return;
   clearCommandPriority();dailyError=true;dailyTotals=null;banner.hidden=false;banner.replaceChildren(dailyButton('今日統計讀取失敗，點此重試',()=>{dailyKey='';render();}));
-  people.textContent='今日回報尚未取得。';
+  people.textContent='今日回報尚未取得。';idle.replaceChildren();fold.hidden=true;fold.open=false;
   if(drawerOpen){drawerOpen='';filter='all';kickWorkSearch();}
   else render();
  }

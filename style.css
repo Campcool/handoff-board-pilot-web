@@ -335,3 +335,31 @@ body:has(#workspace:not([hidden])){background:var(--wash);min-height:100vh}
 .report-person-metric[data-kind=review][data-has-count=true] .report-person-value{color:#234f82}
 .report-person-metric[data-kind=closed][data-has-count=true] .report-person-value{color:#146348}
 .accept-receipt{padding:8px 10px;background:var(--proceed-soft);color:var(--proceed);border-radius:8px;font-size:.9rem;font-weight:700;margin:0 0 10px}
+
+/* Approved compact staff board: one row per person and one collapsed zero group. */
+#reportBoard .compact-report-head{gap:8px;margin:0 0 4px}
+.compact-report-head h2{margin:0;line-height:1.35}
+.compact-report-scope{flex:0 1 9rem;min-width:5.75rem;max-width:46%}
+.compact-report-scope select{font-size:.875rem}
+.compact-report-help{margin:0 0 8px;color:#506779;font-size:.85rem;line-height:1.45}
+#reportBoard .report-person{padding:0}
+#reportBoard .report-person[open]{padding:0 0 8px}
+#reportBoard .report-person summary{min-height:50px;display:grid;grid-template-columns:minmax(45px,auto) minmax(0,1fr) 10px;align-items:center;gap:4px 7px;padding:6px 4px}
+#reportBoard .report-person summary::before{content:none}
+#reportBoard .report-person summary::after,.report-zero-group>summary::after{content:"";justify-self:end;width:7px;height:7px;border-right:2px solid #48718c;border-top:2px solid #48718c;transform:rotate(45deg)}
+#reportBoard .report-person[open]>summary::after,.report-zero-group[open]>summary::after{transform:rotate(135deg)}
+#reportBoard .report-name{max-width:7rem}
+.report-compact-metrics{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.report-compact-chip{padding:4px 5px;border-radius:6px;background:#eef2f5;color:#425b6b;font-size:.79rem;line-height:1.23;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.report-compact-chip[data-kind=unaccepted]{color:#724c0b;background:#fff0d4}
+.report-compact-chip[data-kind=waiting]{color:#842c3e;background:#fce9ed}
+.report-compact-chip[data-kind=review]{color:#21517b;background:#e7f0fa}
+.report-compact-chip[data-kind=closed]{color:#375e50;background:#eff4f2}
+.report-compact-missing,.report-full-breakdown{color:#516b7b;font-weight:500;font-size:.78rem;line-height:1.55}
+.report-full-breakdown{margin:2px 4px 7px}
+.report-zero-group{margin:8px 0 0;background:#f4f7f9;border-radius:8px;padding:0 8px}
+.report-zero-group>summary{min-height:48px;display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:4px 8px;cursor:pointer;color:#435e71;font-weight:700;font-size:.875rem;list-style:none}
+.report-zero-group>summary::-webkit-details-marker{display:none}
+.report-zero-group>summary:focus-visible,#reportBoard .report-person summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.report-zero-group>summary strong{font-size:.85rem;white-space:nowrap}
+#boardControls:has(#personalReminderSettings[hidden]){display:none}
