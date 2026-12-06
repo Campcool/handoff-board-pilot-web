@@ -299,3 +299,23 @@ body:has(#workspace:not([hidden])){background:var(--wash);min-height:100vh}
 /* Summary buttons land on the matching list, above its search and results. */
 #listTitle{scroll-margin-block-start:12px}
 #listTitle:focus{outline:none}
+
+/* Per-person workload: large comparable counts; no alarm color at zero. */
+#reportBoard .report-person summary{min-height:70px;grid-template-columns:12px minmax(0,1fr) minmax(0,15rem);gap:5px 10px;padding:8px 4px}
+.report-person-head{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:2px;line-height:1.35}
+.report-review{font-size:.74rem;color:#576d7d;font-weight:500;overflow-wrap:anywhere}
+.report-person-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;min-width:0}
+.report-person-metric{display:grid;text-align:center;justify-items:center;align-content:center;min-width:0;padding:2px 1px;border-radius:7px;line-height:1.2}
+.report-person-value{font-size:clamp(1.3rem,5.7vw,1.64rem);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.05;color:#617483;overflow-wrap:anywhere}
+.report-person-label{font-size:.79rem;font-weight:600;color:#4d6475;white-space:nowrap}
+.report-person-metric[data-kind=replied][data-has-count=true] .report-person-value{color:#146348}
+.report-person-metric[data-kind=waiting][data-has-count=true]{background:#fbeaec}
+.report-person-metric[data-kind=waiting][data-has-count=true] .report-person-value{color:#8b293e}
+.report-person-metric[data-kind=unaccepted][data-has-count=true]{background:#fff2d9}
+.report-person-metric[data-kind=unaccepted][data-has-count=true] .report-person-value{color:#755117}
+@media(max-width:470px){
+ #reportBoard .report-person summary{grid-template-columns:10px minmax(0,1fr);gap:5px 8px}
+ #reportBoard .report-person-head{grid-column:2;flex-direction:row;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 9px}
+ #reportBoard .report-person-metrics{grid-column:2}
+ #reportBoard .report-person-metric{padding:4px 2px}
+}
