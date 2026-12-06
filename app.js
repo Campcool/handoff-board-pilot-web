@@ -80,6 +80,15 @@ function makeAssignmentPicker(categoryId,ownerId,detailsId,hintId){
 }
 const dispatchAssignment=makeAssignmentPicker('category','assignee','dispatchAssist','assignmentHint');
 let workScopeUser=null;
+const canSwitchWorkScope=()=>Boolean(user&&(role!=='staff'||user.teamReview));
+function applyWorkScope(params,view=$('managerStaff').value){
+ if(role==='staff'){
+  if(!user?.teamReview||view===user.id)return params;
+  params.set('team','1');
+ }
+ if(view)params.set('owner',view);
+ return params;
+}
 const workPeople=()=>user?.id&&!staff.some(s=>s.id===user.id)?[{id:user.id,label:user.surname||'我'},...staff]:staff;
 function setStaff(){
  const old=$('managerStaff').value, previous=$('assignee').value;
@@ -98,6 +107,7 @@ function setStaff(){
 }
 let toastTimer;
 function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',4300);}
+const teamTicketPath=path=>role==='staff'&&user?.teamReview?path+'?team=1':path;
 const photoUrl=t=>'tickets/'+encodeURIComponent(t.id)+'/photo';
 const badge=(key,label=labels[key])=>'<span class="pill '+esc(key)+'">'+esc(label)+'</span>';
 const action=(key,label,style='secondary')=>'<button type="button" data-step="'+esc(key)+'" class="'+style+'">'+esc(label)+'</button>';
@@ -149,9 +159,9 @@ function render(){
  const date=$('commandDate');if(date.dateTime!==today){date.dateTime=today;date.textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'long',day:'numeric',weekday:'short'}).format(new Date(today+'T04:00:00Z')).replace('（','・').replace('）','');}
  $('heroRole').textContent=v.role;$('heroTitle').textContent=role==='staff'?v.title:'今日指揮台';
  $('actions').hidden=!['dispatch','lead'].includes(role);$('assigneeHint').hidden=!['dispatch','lead'].includes(role)||staff.length>0;
- $('camera').disabled=$('text').disabled=!staff.length;$('filters').hidden=role==='staff';
+ $('camera').disabled=$('text').disabled=!staff.length;$('filters').hidden=!canSwitchWorkScope();
  const view=$('managerStaff'),scope=$('commandScope');
- scope.hidden=role==='staff';scope.textContent=role==='staff'?'':view.value===user?.id?'我的視角':view.value?'視角：'+(view.selectedOptions[0]?.textContent||'個人'):'全看視角';
+ scope.hidden=!canSwitchWorkScope();scope.textContent=!canSwitchWorkScope()?'':view.value===user?.id?'我的視角':view.value?'視角：'+(view.selectedOptions[0]?.textContent||'個人'):'全看視角';
  $('personalReminderSettings').hidden=!['staff','dispatch','reviewer'].includes(role);
  $('metrics').classList.toggle('metrics-staff',role==='staff');
  const focus=document.activeElement,metricKey=focus?.closest('#metrics [data-filter]')?.dataset.filter,chipKey=focus?.closest('#statusFilters [data-filter]')?.dataset.filter,cardKey=focus?.closest('#list [data-id]')?.dataset.id;
@@ -180,8 +190,9 @@ function render(){
  $('workMore').hidden=!workMore;
  $('list').innerHTML=rows.length?rows.map(t=>{
   const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':needsSupplement(t)?'開啟並補件':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):role==='reviewer'&&t.status==='review'?'查看驗收':isCollaborator(t)?'開啟協辦工單':'看工單';
-  const guided=mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review')||!mine&&role==='reviewer'&&t.status==='review';
-  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><div class="work-card-kicker"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span class="ticket sr-only">'+esc(t.id)+'</span><span class="case-states">'+(due?badge(due,due==='late'?'逾期':'今日到期')+' ':'')+((drawers&&drawerOpen===t.status)||(drawers&&drawerOpen==='working'&&t.status==='active')?'':badge(t.status))+(needsSupplement(t)?' '+badge('supplement','待補件'):'')+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardmeta"><span>主責 '+esc(t.owner)+'</span>'+(t.due?'<span>期限 '+esc(t.due)+'</span>':'')+(t.appointment?'<span>預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>有照片</span>':'')+'</div>'+(t.log?.length?'<p class="cardnote">'+esc(latest)+'</p>':'')+(guided?'<span class="card-action card-next">'+next+'</span>':'<span class="work-card-arrow" aria-hidden="true">›</span>')+'</button>';
+  const peerReview=!mine&&t.status==='review'&&t.reviewAccess?.close&&!t.change;
+  const guided=peerReview|| (mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review')||!mine&&role==='reviewer'&&t.status==='review'&&(!t.reviewAccess||t.reviewAccess.close));
+  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><div class="work-card-kicker"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span class="ticket sr-only">'+esc(t.id)+'</span><span class="case-states">'+(due?badge(due,due==='late'?'逾期':'今日到期')+' ':'')+((drawers&&drawerOpen===t.status)||(drawers&&drawerOpen==='working'&&t.status==='active')?'':badge(t.status))+(needsSupplement(t)?' '+badge('supplement','待補件'):'')+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardmeta"><span>主責 '+esc(t.owner)+'</span>'+(t.due?'<span>期限 '+esc(t.due)+'</span>':'')+(t.appointment?'<span>預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>有照片</span>':'')+'</div>'+(t.log?.length?'<p class="cardnote">'+esc(latest)+'</p>':'')+(guided?'<span class="card-action card-next">'+(peerReview?'查看驗收':next)+'</span>':'<span class="work-card-arrow" aria-hidden="true">›</span>')+'</button>';
  }).join(''):workLoading?'':workError?'<div class="work-notice"><strong>暫時讀不到工單</strong><p>可重新整理後再試。</p></div>':'<div class="work-notice"><strong>'+(!drawers?'沒有符合條件的工單':'這個分類目前沒有工單')+'</strong><p>'+(!drawers?'可調整關鍵字或放寬條件。':'有新的工單時會顯示在這裡。')+'</p>'+(!drawers?'<button id="clearQuery" class="workspace-utility" type="button">清除搜尋與篩選</button>':'')+'</div>';
  if(metricKey||chipKey||cardKey){
   const target=metricKey?(Array.from($('metrics').children).find(b=>b.dataset.filter===metricKey)||Array.from($('statusFilters').children).find(b=>b.dataset.filter===metricKey)):chipKey?Array.from($('statusFilters').children).find(b=>b.dataset.filter===chipKey):Array.from($('list').children).find(b=>b.dataset.id===cardKey);
@@ -190,7 +201,7 @@ function render(){
 }
 $('boardTab').onclick=()=>{showSchedules(false);render();};
 function leaveDrawerForSearch(){if(drawerOpen){drawerOpen='';filter='all';}}
-$('search').oninput=()=>{leaveDrawerForSearch();kickWorkSearch(200);};$('managerStaff').onchange=$('categoryFilter').onchange=()=>{kickWorkSearch();invalidateHistory();};
+$('search').oninput=()=>{leaveDrawerForSearch();kickWorkSearch(200);};$('managerStaff').onchange=()=>{kickWorkSearch();if(typeof historyScopeChanged==='function')historyScopeChanged();};$('categoryFilter').onchange=()=>{kickWorkSearch();invalidateHistory();};
 function selectFilter(e){const b=e.target.closest('[data-filter]');if(!b)return;drawerOpen='';filter=filter===b.dataset.filter?'all':b.dataset.filter;kickWorkSearch();}
 $('statusFilters').onclick=selectFilter;
 $('metrics').onclick=e=>{
@@ -230,7 +241,7 @@ function clearPhoto(){
  $('preview').hidden=true;$('preview').removeAttribute('src');$('removePhoto').hidden=true;
  $('photoState').textContent='照片附件（選填）';$('save').disabled=updating;
 }
-function hasDraft(){return $('locationField').value.trim()||$('instruction').value.trim()||$('subject').value.trim()||img||loading||$('assignee').value||$('category').value||$('appointment').value||$('due').value!==day(1);}
+function hasDraft(){return $('requiresReview').checked||$('locationField').value.trim()||$('instruction').value.trim()||$('subject').value.trim()||img||loading||$('assignee').value||$('category').value||$('appointment').value||$('due').value!==day(1);}
 function closeSheet(dialog){
  if(updating)return;
  if(dialog.id==='newDlg'&&hasDraft()&&!confirm('還沒派單。確定要關閉並放棄這次填寫嗎？'))return;
@@ -245,7 +256,7 @@ window.addEventListener('beforeunload',e=>{
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeSheet($(b.dataset.close)));
 for(const id of ['newDlg','detail'])$(id).addEventListener('cancel',e=>{e.preventDefault();closeSheet($(id));});
 function openNew(photo){
- $('newForm').reset();$('newExtras').open=false;$('dispatchPhotoMenu').open=false;$('assignee').value='';dispatchAssignment.reset();$('due').value=day(1);$('due').min=day();$('newError').textContent='';clearPhoto();
+ $('newForm').reset();$('dispatchReviewChoice').hidden=!user?.teamReview;$('newExtras').open=false;$('dispatchPhotoMenu').open=false;$('assignee').value='';dispatchAssignment.reset();$('due').value=day(1);$('due').min=day();$('newError').textContent='';clearPhoto();
  createKey=crypto.randomUUID();pendingPayload='';$('save').textContent='確認派單';newTrigger=document.activeElement;
  $('newDlg').showModal();if(photo)$('fileCamera').click();else $('subject').focus();
 }
@@ -287,7 +298,7 @@ $('newForm').onsubmit=async e=>{
  if(!title&&!img){$('newError').textContent='請填寫交辦說明，或附上一張照片。';$('subject').focus();return;}
  if(!owner){$('newError').textContent='請選擇承辦人。';$('assignee').focus();return;}
  if(!SGUT_CATEGORIES.isValid(category)){$('newError').textContent='請選擇工作分類。';$('category').focus();return;}
- const form={title,location:$('locationField').value.trim(),instruction:$('instruction').value.trim(),photo:img,owner,collaborators:dispatchAssignment.read(),due,category,appointment},signature=JSON.stringify(form);
+ const form={title,location:$('locationField').value.trim(),instruction:$('instruction').value.trim(),photo:img,owner,collaborators:dispatchAssignment.read(),due,category,appointment,...(user?.teamReview?{requiresReview:$('requiresReview').checked}:{})},signature=JSON.stringify(form);
  if(pendingPayload&&signature!==pendingPayload)createKey=crypto.randomUUID();
  pendingPayload=signature;
  updating=true;$('save').disabled=true;$('save').textContent='派單中…';$('newError').textContent='';
@@ -295,7 +306,7 @@ $('newForm').onsubmit=async e=>{
   const identity=user;
   const r=await api('tickets',{...form,requestKey:createKey});
   if(user!==identity)return;
-  clearFilters();resetWorkSearch();setBoardData(r);$('newDlg').close();render();const receipt=$('recentDispatch');receipt.hidden=false;receipt.textContent='已派單 '+r.id+' · 查看工單';receipt.onclick=()=>openDailyTicket(r.id);toast('已派單：'+r.id);
+  clearFilters(true);resetWorkSearch();setBoardData(r);$('newDlg').close();render();const receipt=$('recentDispatch');receipt.hidden=false;receipt.textContent='已派單 '+r.id+' · 查看工單';receipt.onclick=()=>openDailyTicket(r.id);toast('已派單：'+r.id);
  }catch(e){
   $('newError').textContent=e.status===401?'登入已到期。請先複製說明，再重新登入。':!e.status||e.status>=500?'尚未確認派單結果，文字和照片仍在。網路恢復後可用原內容再次確認，不會重複開單。':e.message;
  }

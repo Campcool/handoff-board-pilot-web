@@ -33,12 +33,12 @@ function showBoardPage(page){
  if(view!=='calendar'){cal.rangeRev++;cal.dayRev++;clearTimeout(cal.refreshTimer);}
 }
 function calendarOwners(){
- const select=$('calendarOwner'),people=workPeople();$('calendarScope').hidden=role==='staff';
- if(!cal.ownerReady){cal.owner=role==='staff'?'':$('managerStaff').value;cal.ownerReady=true;}
+ const select=$('calendarOwner'),people=workPeople();$('calendarScope').hidden=!canSwitchWorkScope();
+ if(!cal.ownerReady){cal.owner=canSwitchWorkScope()?$('managerStaff').value:'';cal.ownerReady=true;}
  select.replaceChildren(new Option('全看｜全部人員',''),...people.map(p=>new Option(p.id===user?.id?'我｜'+p.label:p.label,p.id)));
  if(!people.some(p=>p.id===cal.owner))cal.owner='';
  select.value=cal.owner;
- const showTeam=role!=='staff'&&!cal.owner;
+ const showTeam=canSwitchWorkScope()&&!cal.owner;
  $('calendarTeamKey').hidden=!showTeam;
  $('calendarTeamChips').innerHTML=showTeam?staff.map(p=>'<button type="button" class="calendar-team-chip '+personColor(p.id)+'" data-calendar-owner="'+esc(p.id)+'"><i aria-hidden="true"></i>'+esc(p.label)+(p.id===user?.id?'（我）':'')+'</button>').join(''):'';
 }
@@ -52,7 +52,7 @@ function paintCalendarGrid(){
  let html=calendarDays.map(label=>'<div class="calendar-weekday" aria-hidden="true">'+label+'</div>').join('');
  for(let d=from;d<=to;d=SGUT_CYCLE.add(d,1)){
   const c=cal.days.get(d)||{},p=Number(c.pending)||0,h=Number(c.closed)||0;
-  const people=role!=='staff'&&!cal.owner&&Array.isArray(c.people)?c.people:[];
+  const people=canSwitchWorkScope()&&!cal.owner&&Array.isArray(c.people)?c.people:[];
   const dots=people.length?'<span class="calendar-person-dots" aria-hidden="true">'+people.slice(0,3).map(x=>'<i class="'+personColor(x.id)+'"></i>').join('')+(people.length>3?'<small>+'+(people.length-3)+'</small>':'')+'</span>':'';
   const owners=people.length?'，主責 '+people.map(x=>x.label).join('、'):'';
   html+='<button type="button" class="calendar-cell'+(cal.mode==='month'&&!d.startsWith(ownMonth)?' outside':'')+'" data-calendar-date="'+d+'"'+(d===today?' aria-current="date"':'')+' aria-pressed="'+(d===cal.selected)+'" aria-label="'+d+'，待辦 '+p+' 件，已結案 '+h+' 件'+esc(owners)+'"><span>'+Number(d.slice(-2))+'</span><span class="calendar-counts">'+(p?'<span class="calendar-open">'+nLabel(p)+'</span>':'')+(h?'<span class="calendar-closed">'+nLabel(h)+'</span>':'')+'</span>'+dots+'</button>';
@@ -61,7 +61,7 @@ function paintCalendarGrid(){
  if(focus)$('calendarGrid').querySelector('[data-calendar-date="'+focus+'"]')?.focus({preventScroll:true});
 }
 function setCalendarStatus(msg){$('calendarStatus').textContent=msg;}
-const calendarParams=extras=>new URLSearchParams({...extras,...(cal.owner?{owner:cal.owner}:{})});
+const calendarParams=extras=>applyWorkScope(new URLSearchParams(extras),cal.owner);
 async function loadCalendarRange(preserve=false){
  if(!calVisible())return;
  const identity=user,id=++cal.rangeRev,[from,to]=calendarWindow(cal.selected,cal.mode);
@@ -136,7 +136,7 @@ $('calendarPage').addEventListener('click',async e=>{
  const b=e.target.closest('[data-calendar-ticket]');if(!b||b.disabled)return;
  const identity=user,id=b.dataset.calendarTicket;b.disabled=true;
  try{
-  const r=await api('tickets/'+encodeURIComponent(id));
+  const r=await api(teamTicketPath('tickets/'+encodeURIComponent(id)));
   if(user===identity&&calVisible())openTicket(id,{...r.ticket,closedAt:r.ticket.closedAt||b.dataset.closedAt||null});
  }catch(e){if(user===identity&&calVisible())toast(e.message);}
  finally{b.disabled=false;}

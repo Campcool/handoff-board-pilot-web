@@ -40,7 +40,7 @@ async function loadArchivePeople(force=false){
  const choices=$('archiveHandlersChoices'),status=$('archiveHandlersStatus'),retry=$('archiveHandlersRetry');
  status.textContent='正在載入處理人…';retry.hidden=true;
  try{
-  const data=await api('tickets/history?options=handlers');
+  const data=await api('tickets/history?'+applyWorkScope(new URLSearchParams({options:'handlers'})));
   if(user!==identity||token!==archivePeopleRequest)return;
   if(!Array.isArray(data.handlers))throw new Error('處理人名單暫不可用。');
   const selected=new Set([...choices.querySelectorAll('input:checked')].map(x=>x.value)),seen=new Set();
@@ -77,8 +77,7 @@ async function loadHistory(append=false){
  clearTimeout(historyTimer);
  const token=++historyToken,identity=user,params=new URLSearchParams({
   q:$('historyQuery').value,range:$('historyRange').value,sort:$('historySort').value,offset:String(append?historyOffset:0)});
- const owner=role==='staff'?'':$('managerStaff').value;
- if(owner)params.set('owner',owner);
+ applyWorkScope(params);
  const scopeHint=$('historyScope');scopeHint.hidden=true;scopeHint.textContent='';
  addAdvancedParams(params,'archive');
  const key=new URLSearchParams(params);key.delete('offset');const signature=key.toString();
@@ -89,6 +88,12 @@ async function loadHistory(append=false){
   historyIdentity=identity;historyItems=append?[...historyItems,...r.tickets.filter(t=>!historyItems.some(old=>old.id===t.id))]:r.tickets;historyMore=r.more;historyOffset=r.next;showHistory();
  }catch(e){if(token===historyToken&&user===identity)$('historyMeta').textContent=e.message;}
  finally{if(token===historyToken)more.disabled=false;}
+}
+function historyScopeChanged(){
+ // Keep the selected filters. Reload discoverable labels only when switching the visible owner.
+ archivePeopleLoaded=0;
+ if($('workHistory').open&&$('archive-picker-handler').open)void loadArchivePeople(true);
+ invalidateHistory();
 }
 function invalidateHistory(){
  if($('workHistory').open&&!$('workHistory').hidden)loadHistory();

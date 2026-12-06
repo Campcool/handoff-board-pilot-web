@@ -13,16 +13,16 @@ async function fetchBoard(force=false,accountRole=user?.role){
  }
 }
 let dailyKey='',dailyScope='',dailyUser=null,dailyTotals=null,dailyRevision=0,dailyError=false;
-const dailyParams=()=>new URLSearchParams({owner:role==='staff'?'':$('managerStaff').value,category:$('categoryFilter').value});
+const dailyParams=()=>applyWorkScope(new URLSearchParams({category:$('categoryFilter').value}));
 function dailyButton(label,callback){
  const button=document.createElement('button');button.type='button';button.className='link';button.textContent=label;button.onclick=callback;return button;
 }
 async function openDailyTicket(id,closed=false){
  const identity=user;
  try{
-  const result=closed?await api('tickets/'+encodeURIComponent(id)):await api('tickets/find?'+new URLSearchParams({id}));
+  const result=closed||user?.teamReview?await api(teamTicketPath('tickets/'+encodeURIComponent(id))):await api('tickets/find?'+new URLSearchParams({id}));
   if(user!==identity)return;
-  const ticket=closed?result.ticket:result.tickets?.[0];
+  const ticket=result.ticket||result.tickets?.[0];
   if(ticket)openTicket(id,ticket);else toast('工單已結案或已改派，請重新整理。');
  }catch(e){if(user===identity)toast(e.message);}
 }
@@ -184,7 +184,7 @@ async function renderReport(today){
  if(changed){clearCommandPriority();banner.hidden=true;banner.replaceChildren();people.replaceChildren();idle.replaceChildren();fold.hidden=true;fold.open=false;dailyTotals=null;}
  const report=$('reportBoard'),personal=Boolean(params.get('owner'));
  if(changed)report.open=false;
- report.hidden=role==='staff';
+ report.hidden=!canSwitchWorkScope()||role==='staff'&&$('managerStaff').value===user?.id;
  $('reportTitle').textContent=personal?'今日回報與結案':'各人工作量與回報';
  try{
   const {groups}=await api('tickets/daily?'+params);
@@ -194,7 +194,7 @@ async function renderReport(today){
   const appointments=dailyPerson(banner,'appointments');appointments.firstElementChild.textContent='今日預約 '+dailyTotals.appointments+' 件';
   banner.hidden=dailyTotals.appointments===0;
   if(!banner.hidden&&appointments.open)loadDailyPage(appointments);
-  if(role!=='staff'){
+  if(!report.hidden){
    const visible=personal?workPeople().filter(s=>params.get('owner')===s.id):staff;
    for(const node of [...people.childNodes])if(node.nodeType===3)node.remove();
    syncPersonReport(visible,groups,people,idle,fold,Boolean(params.get('owner')));

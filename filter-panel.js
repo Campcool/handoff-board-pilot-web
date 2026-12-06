@@ -1,6 +1,6 @@
 'use strict';
 const filterBasis={appointment:'預約時間',due:'完成期限',opened:'開單時間',handled:'處理歷程時間',closed:'結案時間'};
-const filterActions={note:'備註／回報',accept:'接單',appointment:'改約',transfer:'改派',reschedule:'變更完成期限',block:'標記卡關',review:'送驗收',return:'退回補件',close:'結案',categorize:'調整分類'};
+const filterActions={note:'備註／回報',accept:'接單',appointment:'改約',transfer:'改派',reschedule:'變更完成期限',block:'標記卡關',review:'送驗收',supplement:'補充驗收資料',return:'退回補件',close:'完成或結案',categorize:'調整分類'};
 const filterData={active:{},archive:{}};
 const eId=(scope,name)=>scope+'-'+name;
 const filterNode=(scope,name)=>$(eId(scope,name));
@@ -89,7 +89,7 @@ function resetWorkSearch(){
 async function loadWorkSearch(rev,append=false){
  if(!user||rev!==workRevision)return;
  const identity=user,params=new URLSearchParams({q:$('search').value,state:filter,offset:String(append?workOffset:0)});
- if(role!=='staff'&&$('managerStaff').value)params.set('owner',$('managerStaff').value);
+ applyWorkScope(params);
  if($('categoryFilter').value)params.set('category',$('categoryFilter').value);
  addAdvancedParams(params,'active');
  workLoading=true;$('workMore').disabled=true;
