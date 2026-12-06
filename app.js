@@ -79,12 +79,20 @@ function makeAssignmentPicker(categoryId,ownerId,detailsId,hintId){
  return {read,apply,reset(saved=null){ownerOverridden=assistOverridden=!!saved;selected=saved||[];details.open=false;apply();},draw};
 }
 const dispatchAssignment=makeAssignmentPicker('category','assignee','dispatchAssist','assignmentHint');
+let workScopeUser=null;
+const workPeople=()=>user?.id&&!staff.some(s=>s.id===user.id)?[{id:user.id,label:user.surname||'我'},...staff]:staff;
 function setStaff(){
  const old=$('managerStaff').value, previous=$('assignee').value;
  const options=staff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+(s.id===user?.id?'（我）':'')+'</option>').join('');
  $('assignee').innerHTML='<option value="">選擇承辦人</option>'+options;
- $('managerStaff').innerHTML='<option value="">全看</option>'+options;
- if(staff.some(s=>s.id===old))$('managerStaff').value=old;
+ const people=workPeople(),same=workScopeUser===user;
+ const me=people.find(x=>x.id===user?.id);
+ $('managerStaff').replaceChildren(
+  ...(me?[new Option('我｜'+me.label,me.id)]:[]),
+  new Option('全看｜所有同仁',''),
+  ...people.filter(x=>x.id!==user?.id).map(x=>new Option(x.label,x.id)));
+ $('managerStaff').value=same&&(!old||people.some(x=>x.id===old))?old:(me?.id||'');
+ workScopeUser=user;
  if(staff.some(s=>s.id===previous))$('assignee').value=previous;
  dispatchAssignment.draw();
 }
@@ -100,7 +108,7 @@ function setBoardData(r){
  lastSync=new Date().toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});
 }
 function showSync(msg){$('sync').textContent=msg;$('sync').hidden=!msg;}
-function clearFilters(){drawerOpen='';filter='all';$('managerStaff').value='';$('categoryFilter').value='';$('search').value='';}
+function clearFilters(keepView=false){drawerOpen='';filter='all';if(!keepView)$('managerStaff').value='';$('categoryFilter').value='';$('search').value='';}
 const drawerKeys=['new','working','review'];
 function drawerLayout(plan,show){
  const wrap=$('queueDrawers'),results=$('queueResults'),home=$('queueResultsHome');
@@ -142,6 +150,8 @@ function render(){
  $('heroRole').textContent=v.role;$('heroTitle').textContent=role==='staff'?v.title:'今日指揮台';
  $('actions').hidden=!['dispatch','lead'].includes(role);$('assigneeHint').hidden=!['dispatch','lead'].includes(role)||staff.length>0;
  $('camera').disabled=$('text').disabled=!staff.length;$('filters').hidden=role==='staff';
+ const view=$('managerStaff'),scope=$('commandScope');
+ scope.hidden=role==='staff';scope.textContent=role==='staff'?'':view.value===user?.id?'我的視角':view.value?'視角：'+(view.selectedOptions[0]?.textContent||'個人'):'全看視角';
  $('personalReminderSettings').hidden=!['staff','dispatch','reviewer'].includes(role);
  $('metrics').classList.toggle('metrics-staff',role==='staff');
  const focus=document.activeElement,metricKey=focus?.closest('#metrics [data-filter]')?.dataset.filter,chipKey=focus?.closest('#statusFilters [data-filter]')?.dataset.filter,cardKey=focus?.closest('#list [data-id]')?.dataset.id;
@@ -150,7 +160,7 @@ function render(){
  $('commandQuiet').hidden=!dailyTotals||liveMetrics.length>0;
  metrics.hidden=!liveMetrics.length;metrics.dataset.count=String(liveMetrics.length);
  metrics.innerHTML=liveMetrics.map(k=>'<button type="button" class="metric" data-filter="'+k+'" aria-pressed="'+(k===filter)+'"><strong>'+dailyTotals[k]+'</strong><span>'+labels[k]+'</span></button>').join('');
- const isQuery=hasWorkQuery(),drawers=!isQuery&&(filter==='all'||!!drawerOpen),plan=drawersFor(role,dailyTotals);
+ const isQuery=hasWorkQuery(),drawers=!isQuery&&(filter==='all'||!!drawerOpen),plan=drawersFor(view.value&&view.value===user?.id?'staff':role,dailyTotals);
  drawerLayout(plan,drawers);
  $('queueReset').hidden=drawers;
  const choices=drawers?[]:['all','late','soon','new','working','review','change','blocked'].filter(k=>k==='all'||dailyTotals?.[k]>0);
@@ -165,12 +175,13 @@ function render(){
   const empty=dailyTotals?['目前沒有待辦工單','已結案的案件可切到「歷史速查」。']:dailyError?['暫時讀不到待辦','可以按右上角的更新圖示再試一次。']:['正在讀取待辦',''];
   noQueue.innerHTML='<strong>'+empty[0]+'</strong>'+(empty[1]?'<p>'+empty[1]+'</p>':'');
  }
- $('queueReadout').textContent=drawers&&drawerOpen?(workLoading?'讀取工單…':workError||('已顯示 '+rows.length+'／'+workTotal+' 件')):'';
+ $('queueReadout').textContent=drawers&&drawerOpen?(workLoading?'讀取工單…':workError||(workMore?'已顯示 '+rows.length+'／'+workTotal+' 件':'')):'';
+ $('queueReadout').hidden=!$('queueReadout').textContent;
  $('workMore').hidden=!workMore;
  $('list').innerHTML=rows.length?rows.map(t=>{
   const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':needsSupplement(t)?'開啟並補件':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):role==='reviewer'&&t.status==='review'?'查看驗收':isCollaborator(t)?'開啟協辦工單':'看工單';
   const guided=mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review')||!mine&&role==='reviewer'&&t.status==='review';
-  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><div class="work-card-kicker"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span class="ticket sr-only">'+esc(t.id)+'</span><span class="case-states">'+(due?badge(due,due==='late'?'逾期':'今日到期')+' ':'')+badge(t.status)+(needsSupplement(t)?' '+badge('supplement','待補件'):'')+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardmeta"><span>主責 '+esc(t.owner)+'</span>'+(t.due?'<span>期限 '+esc(t.due)+'</span>':'')+(t.appointment?'<span>預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>有照片</span>':'')+'</div>'+(t.log?.length?'<p class="cardnote">'+esc(latest)+'</p>':'')+(guided?'<span class="card-action card-next">'+next+'</span>':'<span class="work-card-arrow" aria-hidden="true">›</span>')+'</button>';
+  return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><div class="work-card-kicker"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span class="ticket sr-only">'+esc(t.id)+'</span><span class="case-states">'+(due?badge(due,due==='late'?'逾期':'今日到期')+' ':'')+((drawers&&drawerOpen===t.status)||(drawers&&drawerOpen==='working'&&t.status==='active')?'':badge(t.status))+(needsSupplement(t)?' '+badge('supplement','待補件'):'')+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardmeta"><span>主責 '+esc(t.owner)+'</span>'+(t.due?'<span>期限 '+esc(t.due)+'</span>':'')+(t.appointment?'<span>預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>有照片</span>':'')+'</div>'+(t.log?.length?'<p class="cardnote">'+esc(latest)+'</p>':'')+(guided?'<span class="card-action card-next">'+next+'</span>':'<span class="work-card-arrow" aria-hidden="true">›</span>')+'</button>';
  }).join(''):workLoading?'':workError?'<div class="work-notice"><strong>暫時讀不到工單</strong><p>可重新整理後再試。</p></div>':'<div class="work-notice"><strong>'+(!drawers?'沒有符合條件的工單':'這個分類目前沒有工單')+'</strong><p>'+(!drawers?'可調整關鍵字或放寬條件。':'有新的工單時會顯示在這裡。')+'</p>'+(!drawers?'<button id="clearQuery" class="workspace-utility" type="button">清除搜尋與篩選</button>':'')+'</div>';
  if(metricKey||chipKey||cardKey){
   const target=metricKey?(Array.from($('metrics').children).find(b=>b.dataset.filter===metricKey)||Array.from($('statusFilters').children).find(b=>b.dataset.filter===metricKey)):chipKey?Array.from($('statusFilters').children).find(b=>b.dataset.filter===chipKey):Array.from($('list').children).find(b=>b.dataset.id===cardKey);
@@ -291,6 +302,6 @@ $('newForm').onsubmit=async e=>{
  finally{updating=false;$('save').disabled=false;$('save').textContent='確認派單';}
 };
 $('list').onclick=e=>{
- if(e.target.closest('#clearQuery')){clearFilters();resetWorkSearch();kickWorkSearch();$('search').focus();return;}
+ if(e.target.closest('#clearQuery')){clearFilters(true);resetWorkSearch();kickWorkSearch();$('search').focus();return;}
  const b=e.target.closest('[data-id]');if(b)openTicket(b.dataset.id,workHits.find(t=>t.id===b.dataset.id)||null);
 };

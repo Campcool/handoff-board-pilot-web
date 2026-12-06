@@ -115,7 +115,16 @@ function syncReportDrawers(row){
   drawer.remove();
  }
  for(const old of Array.from(pane.querySelectorAll(':scope > .report-drawer-state')))old.remove();
- let index=0;
+ let viewPerson=pane.querySelector(':scope > .report-person-link');
+ if(!row.classList.contains('single-report')&&nonzero.length){
+  if(!viewPerson){
+   viewPerson=dailyButton('只看此人',()=>{
+    const view=$('managerStaff');view.value=row.dataset.group;
+    view.dispatchEvent(new Event('change'));view.focus();
+   });viewPerson.className='workspace-utility report-person-link';pane.prepend(viewPerson);
+  }
+ }else{viewPerson?.remove();viewPerson=null;}
+ let index=viewPerson?1:0;
  for(const [kind,label,count] of nonzero){
   let drawer=existing.get(kind);
   if(!drawer){
@@ -133,11 +142,11 @@ function syncReportDrawers(row){
  const missing=entries.some(([, ,v])=>v===null);
  if(!nonzero.length||missing){
   const p=document.createElement('p');p.className='report-drawer-state';
-  p.textContent=missing?'部分統計暫缺，可重新整理再試。':'目前沒有工單需要顯示。';pane.append(p);
+  p.textContent=missing?'部分統計暫缺，可重新整理再試。':(row.classList.contains('single-report')?'目前沒有待回報、已回報或今日結案紀錄。':'目前沒有工單需要顯示。');pane.append(p);
  }
  if(moveFocus)row.firstElementChild.focus({preventScroll:true});
 }
-function syncPersonReport(visible,groups,active,idle,fold){
+function syncPersonReport(visible,groups,active,idle,fold,personal){
  const focused=document.activeElement,focusedRow=focused?.closest('.report-person');
  const existing=new Map([...active.children,...idle.children].map(row=>[row.dataset.group,row]));
  const people=new Map(groups.map(g=>[g.ownerId,g]));
@@ -145,12 +154,14 @@ function syncPersonReport(visible,groups,active,idle,fold){
  for(const [key,row] of existing)if(!wanted.has(key)){if(row===focusedRow)missingFocus=true;row.remove();}
  let activeIndex=0,countZero=0;
  for(const person of visible){
-  const entries=reportEntries(reportWorkload(people.get(person.id)||{})),isZero=entries.every(([, ,v])=>v===0);
+  const entries=reportEntries(reportWorkload(people.get(person.id)||{})).filter(([key])=>!personal||['waiting','replied','closed'].includes(key));
+  const isZero=!personal&&entries.every(([, ,v])=>v===0);
   const target=isZero?idle:active,at=target.children[isZero?countZero:activeIndex]||null;
   const row=existing.get(person.id)||dailyPerson(target,person.id);
   if(row!==at)target.insertBefore(row,at);
   if(isZero)countZero++;else activeIndex++;
-  row.workload=entries;renderReportSummary(row,person,entries);
+  row.workload=entries;row.classList.toggle('single-report',personal);renderReportSummary(row,person,entries);
+  if(personal&&!row.open)row.open=true;
   if(row.open)syncReportDrawers(row);
  }
  fold.hidden=countZero===0;
@@ -171,7 +182,10 @@ async function renderReport(today){
  const banner=$('todayAppointments'),people=$('reportRows'),idle=$('reportZeroRows'),fold=$('reportZeroGroup');
  dailyError=false;
  if(changed){clearCommandPriority();banner.hidden=true;banner.replaceChildren();people.replaceChildren();idle.replaceChildren();fold.hidden=true;fold.open=false;dailyTotals=null;}
- $('reportBoard').hidden=role==='staff';
+ const report=$('reportBoard'),personal=Boolean(params.get('owner'));
+ if(changed)report.open=false;
+ report.hidden=role==='staff';
+ $('reportTitle').textContent=personal?'今日回報與結案':'各人工作量與回報';
  try{
   const {groups}=await api('tickets/daily?'+params);
   if(user!==identity||revision!==dailyRevision)return;
@@ -181,9 +195,9 @@ async function renderReport(today){
   banner.hidden=dailyTotals.appointments===0;
   if(!banner.hidden&&appointments.open)loadDailyPage(appointments);
   if(role!=='staff'){
-   const visible=staff.filter(s=>!params.get('owner')||params.get('owner')===s.id);
+   const visible=personal?workPeople().filter(s=>params.get('owner')===s.id):staff;
    for(const node of [...people.childNodes])if(node.nodeType===3)node.remove();
-   syncPersonReport(visible,groups,people,idle,fold);
+   syncPersonReport(visible,groups,people,idle,fold,Boolean(params.get('owner')));
   }
   void refreshCommandPriority(identity,scope,revision,today);
   if(drawerOpen&&dailyTotals[drawerOpen]===0){drawerOpen='';filter='all';kickWorkSearch();}

@@ -79,7 +79,7 @@ async function loadHistory(append=false){
   q:$('historyQuery').value,range:$('historyRange').value,sort:$('historySort').value,offset:String(append?historyOffset:0)});
  const owner=role==='staff'?'':$('managerStaff').value;
  if(owner)params.set('owner',owner);
- const scopeHint=$('historyScope');scopeHint.hidden=!owner;scopeHint.textContent=owner?'工作台視角：'+($('managerStaff').selectedOptions[0]?.textContent||'指定人員')+'（主責）':'';
+ const scopeHint=$('historyScope');scopeHint.hidden=true;scopeHint.textContent='';
  addAdvancedParams(params,'archive');
  const key=new URLSearchParams(params);key.delete('offset');const signature=key.toString();
  if(!append&&historyKey!==signature){historyItems=[];historyMore=false;historyOffset=0;historyIdentity=null;$('historyList').replaceChildren();$('historyMore').hidden=true;}

@@ -3,8 +3,8 @@
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://handoff-pilot-api.charmingchen.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102849">
-<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=24"><link rel="stylesheet" href="workbench.css?v=1">
-<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=13" defer></script><script src="detail.js?v=11" defer></script><script src="filter-panel.js?v=3" defer></script><script src="history.js?v=3" defer></script><script src="schedules.js?v=15" defer></script><script src="calendar.js?v=8" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
+<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=24"><link rel="stylesheet" href="workbench.css?v=2">
+<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=14" defer></script><script src="detail.js?v=11" defer></script><script src="filter-panel.js?v=3" defer></script><script src="history.js?v=4" defer></script><script src="schedules.js?v=16" defer></script><script src="calendar.js?v=9" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=10" defer></script><script src="accounts.js?v=11" defer></script>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="sgut-app-192.png"><meta name="theme-color" content="#102849">
 </head>
 <body>
@@ -42,7 +42,7 @@
 <section id="workspace" hidden tabindex="-1">
   <section class="hero command" id="workHero" aria-labelledby="heroTitle">
   <div class="command-head">
-    <div class="hero-copy"><div class="command-context"><time id="commandDate"></time><span class="kicker" id="heroRole">管理員工作台</span></div><h1 id="heroTitle">今日指揮台</h1></div>
+    <div class="hero-copy"><div class="command-context"><time id="commandDate"></time><span class="kicker" id="heroRole">管理員工作台</span><span id="commandScope" class="command-scope" hidden></span></div><h1 id="heroTitle">今日指揮台</h1></div>
     <div class="first" id="actions"><button class="action primary" id="text"><span aria-hidden="true">＋</span> 新增交辦</button><button class="action outline" id="camera"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3"/></svg>拍照交辦</button></div>
   </div>
     <div class="metrics" id="metrics" hidden role="group" aria-label="工單重點與快速篩選"></div>
@@ -54,17 +54,12 @@
   <section class="dashboard" id="normalBoard" aria-label="重點工單">
     <section id="myReminders" class="appointment-banner personal-reminders" aria-labelledby="myRemindersTitle" hidden><strong id="myRemindersTitle">我的預約提醒</strong><div id="myReminderItems" aria-live="polite"></div></section>
     <div id="todayAppointments" class="appointment-banner" role="status" hidden></div>
-    <section id="reportBoard" class="queue report-board" aria-labelledby="reportTitle" hidden>
-      <div class="listhead compact-report-head"><h2 id="reportTitle">同仁工作量</h2><div id="filters" class="compact-report-scope" hidden><label class="sr-only" for="managerStaff">查看視角</label><select id="managerStaff"></select></div></div>
-      <p class="compact-report-help">展開同仁，查看各狀態的工單。</p>
-      <div id="reportRows"></div>
-      <details id="reportZeroGroup" class="report-zero-group" hidden><summary><span>目前無待辦或今日回報</span><strong id="reportZeroCount"></strong></summary><div id="reportZeroRows"></div></details>
-    </section>
     <button id="recentDispatch" type="button" class="link" hidden></button>
     <p id="assigneeHint" class="notice" hidden>目前沒有可派單的承辦人。</p>
     <section id="workDeck" class="queue work-deck" aria-labelledby="workDeckTitle">
       <header class="work-deck-head"><h2 id="workDeckTitle">工單</h2><div class="work-update"><button type="button" id="personalReminderSettings" class="workspace-utility" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0v6l-2 3h16l-2-3V8zm-8 12h4"/></svg>提醒設定</button><span id="workUpdated" role="status" hidden></span><button id="refresh" class="workspace-utility" type="button" aria-label="重新整理工單" title="重新整理工單"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 12-2l2 5M4 13l2 5a7 7 0 0 0 12-2"/></svg><span id="refreshLabel" class="sr-only">重新整理</span></button></div></header>
       <nav class="work-views" aria-label="工單檢視"><button id="workPendingView" aria-pressed="true" aria-controls="activeWorkView" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6m-6 4h6m-6 4h3"/></svg>待辦工單</button><button id="historyShortcut" aria-pressed="false" aria-controls="workHistory" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v5H3zM5 10v9h14v-9M10 14h4"/></svg>歷史速查</button></nav>
+      <div id="filters" class="work-scope" hidden><label for="managerStaff">查看視角</label><select id="managerStaff"></select></div>
       <p id="sync" class="sync" role="status" hidden></p>
       <div id="activeWorkView">
       <div class="work-results-head"><div><h3 id="listTitle" tabindex="-1">待辦工單</h3><p id="listMeta" aria-live="polite"></p></div><button id="queueReset" class="workspace-utility" type="button" hidden>回到分類</button></div>
@@ -74,6 +69,11 @@
       <div id="statusFilters" class="status-filters" role="group" aria-label="依工單狀態篩選"></div>
       <div id="queueDrawers" class="queue-drawers" aria-label="待辦分類"></div>
       <div id="queueResultsHome"><div id="queueResults" hidden><p id="queueReadout" class="drawer-readout" aria-live="polite"></p><div id="list"></div><button id="workMore" type="button" class="secondary" hidden>再看更多待辦</button></div></div>
+      <details id="reportBoard" class="report-board work-team-report" hidden>
+        <summary><span id="reportTitle">各人工作量與回報</span></summary>
+        <div id="reportRows"></div>
+        <details id="reportZeroGroup" class="report-zero-group" hidden><summary><span>沒有待辦或今日紀錄</span><strong id="reportZeroCount"></strong></summary><div id="reportZeroRows"></div></details>
+      </details>
       </div>
     <details id="workHistory" class="history-panel work-archive" hidden>
       <summary class="sr-only" tabindex="-1" aria-hidden="true">歷史速查</summary>
