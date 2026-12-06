@@ -10,13 +10,13 @@
   "theme_color": "#102849",
   "icons": [
     {
-      "src": "flow-192.png",
+      "src": "sgut-app-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "flow-512.png",
+      "src": "sgut-app-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

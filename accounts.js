@@ -10,7 +10,7 @@ function clearDispatchReceipt(){
 }
 function entry(){
  clearDispatchReceipt();
- $('workMast').hidden=true;$('loginPanel').hidden=false;$('workspace').hidden=true;$('accountMenu').hidden=true;
+ $('sessionPanel').hidden=true;$('workMast').hidden=true;$('loginPanel').hidden=false;$('workspace').hidden=true;$('accountMenu').hidden=true;
  $('loginError').textContent='';$('loginForm').reset();
  const first=!!activation;
  $('loginHint').hidden=!first;$('loginHint').textContent=first?'首次啟用：請輸入分機作初始密碼，再設定自己的新密碼。':'';
@@ -20,16 +20,18 @@ function entry(){
  $('loginPassLabel').textContent=first?'初始密碼（分機）':'密碼';
  $('loginNext').textContent=first?'設定並登入':'登入';
 }
-async function openBoard(u){
+async function openBoard(u, progress){
  clearDispatchReceipt();nextScheduleSync=0;
- const r=await fetchBoard(true,u.role);
- assignmentDefaults=['admin','lead'].includes(u.role)?(await api('assignment-defaults').catch(()=>({rows:{}}))).rows:{};
+ const [r, defaults]=await Promise.all([fetchBoard(true,u.role),
+  ['admin','lead'].includes(u.role)?api('assignment-defaults').catch(()=>({rows:{}})):null]);
+ progress?.(67);
+ assignmentDefaults=defaults?.rows||{};
  user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':u.role==='reviewer'?'reviewer':'staff';
  showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
- $('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
+ $('sessionPanel').hidden=true;$('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
  $('manage').hidden=u.role!=='admin';$('openSchedules').hidden=u.role!=='admin';resetCalendar();
  resetHistoryView();resetPersonalReminders();if(['staff','admin','reviewer'].includes(u.role))loadPersonalReminders(true);
- render();afterFlowBoard(u);$('workspace').focus({preventScroll:true});
+ render();progress?.(100);afterFlowBoard(u);$('workspace').focus({preventScroll:true});
 }
 function removeBoard(){
  clearDispatchReceipt();resetCalendar();
@@ -89,7 +91,31 @@ $('accountList').onclick=async e=>{
 };
 $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText(lastInvite);toast('已複製設定連結。');}catch{toast('可長按上方連結選取。');}};
 $('manageDlg').addEventListener('close',()=>{$('oneTime').textContent='';lastInvite='';$('copyInvite').hidden=true;});
-entry();
-if(flowToken&&!activation)void api('state').then(r=>r.user?openBoard(r.user):setFlowToken('')).catch(async e=>{if(e.status===401)await expireSession();else $('loginError').textContent=e.message;});
+let restoring=false;
+function setSessionProgress(n){$('sessionProgress').value=n;$('sessionPercent').textContent=n+'%';}
+async function restoreSession(){
+ if(restoring)return;
+ if(!flowToken||activation){entry();return;}
+ restoring=true;
+ $('sessionPanel').hidden=false;$('loginPanel').hidden=true;
+ $('sessionStatus').textContent='更新資料中…';$('sessionActions').hidden=true;$('sessionMeter').hidden=false;setSessionProgress(0);
+ try{
+  const state=await api('state');
+  if(!state.user){await expireSession();return;}
+  setSessionProgress(33);
+  await openBoard(state.user,setSessionProgress);
+ }catch(e){
+  if(e.status===401){await expireSession();return;}
+  // A connection failure is not a logout. Keep the token so retry can resume it.
+  $('sessionStatus').textContent='暫時連不到交辦通。確認網路後可以重試。';
+  $('sessionActions').hidden=false;$('sessionMeter').hidden=true;
+ }finally{restoring=false;}
+}
+$('sessionRetry').onclick=()=>void restoreSession();
+$('sessionUsePassword').onclick=()=>{
+ if(restoring)return;
+ setFlowToken('');entry();pass.focus();
+};
+void restoreSession();
 setInterval(()=>{if(!busy&&!document.hidden)refreshBoard();},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refreshBoard();});
