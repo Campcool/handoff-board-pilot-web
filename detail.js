@@ -163,8 +163,8 @@ function detail(){
  const fact=(label,value)=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>';
  const dueText=t.due?t.due+(src?.dueTime?' '+src.dueTime:''):'未設定';
  const facts='<dl class="detail-key-facts">'+fact('主責人',t.owner||'未指定')+fact('完成期限',dueText)+'</dl>';
- const job=(t.instruction||t.location||t.appointment)?'<section class="detail-job" aria-label="交辦內容"><h3>交辦內容</h3><dl class="detail-meta">'+(t.location?fact('作業地點',t.location):'')+(t.appointment?fact('預約時間',t.appointment):'')+'</dl>'+(t.instruction?'<p class="ticket-instruction">'+esc(t.instruction)+'</p>':'')+'</section>':'';
- const extra='<details class="detail-fold"><summary>案件資訊</summary><dl class="detail-meta detail-fold-body">'+fact('分類',SGUT_CATEGORIES.label(t.category))+(t.collaborators?.length?fact('協辦人',t.collaborators.map(p=>p.label).join('、')):'')+(!t.appointment?fact('預約時間','未設定'):'')+fact('工單號',t.id)+'</dl></details>';
+ const job=(t.instruction||t.location||t.appointment)?'<section class="detail-job" aria-label="交辦內容"><h3>交辦內容</h3><dl class="detail-label-rows">'+(t.location?fact('作業地點',t.location):'')+(t.appointment?fact('預約時間',t.appointment):'')+'</dl>'+(t.instruction?'<p class="ticket-instruction">'+esc(t.instruction)+'</p>':'')+'</section>':'';
+ const extra='<details class="detail-fold"><summary>案件資訊</summary><dl class="detail-label-rows detail-fold-body">'+fact('分類',SGUT_CATEGORIES.label(t.category))+(t.collaborators?.length?fact('協辦人',t.collaborators.map(p=>p.label).join('、')):'')+(!t.appointment?fact('預約時間','未設定'):'')+fact('工單號',t.id)+'</dl></details>';
  const prior=older.length?'<details class="detail-fold"><summary>較早的歷程 <span>'+older.length+' 筆</span></summary><ol class="timeline">'+older.map(fmt).join('')+'</ol></details>':'';
  const controls=(primary.length||specialControl)?'<div class="ticket-control">'+(primary.length?'<div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>':'')+specialControl+'</div>':'';
  $('detailBody').innerHTML=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+

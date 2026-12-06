@@ -433,8 +433,8 @@ body:has(#workspace:not([hidden])){background:var(--wash);min-height:100vh}
 .ticket-detail dl dt{font-weight:550;color:var(--sub);font-size:.8rem}
 .ticket-detail dd{margin:0;min-width:0;font-weight:750;overflow-wrap:anywhere}
 .ticket-detail .detail-job{margin:.65rem 0;background:transparent}
-.ticket-detail .detail-meta{margin:0}
-.ticket-detail .detail-meta>div{display:grid;grid-template-columns:5em minmax(0,1fr);gap:.45rem;padding:.28rem 0;align-items:baseline}
+.ticket-detail .detail-label-rows{margin:0}
+.ticket-detail .detail-label-rows>div{display:grid;grid-template-columns:5em minmax(0,1fr);gap:.45rem;padding:.28rem 0;align-items:baseline}
 .ticket-detail .detail-job p{margin:.4rem 0 0;line-height:1.58}
 .ticket-detail .detail-folds{margin-top:.55rem}
 .ticket-detail .detail-fold{border-bottom:1px solid var(--line)}
@@ -449,3 +449,4 @@ body:has(#workspace:not([hidden])){background:var(--wash);min-height:100vh}
 .ticket-detail .ticket-next + .ticket-control{border-bottom:0}
 .ticket-detail .ticket-control:has(.ticket-special:only-child){justify-content:flex-end}
 .ticket-detail #detailError:empty{display:none}
+.ticket-detail .ticket-status>.pill.new{background:#fff0c7;color:#643f09;border-color:#efdb9e}
