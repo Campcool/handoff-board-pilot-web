@@ -61,17 +61,27 @@ function paintCalendarGrid(){
  $('calendarGrid').innerHTML=html;
  if(focus)$('calendarGrid').querySelector('[data-calendar-date="'+focus+'"]')?.focus({preventScroll:true});
 }
-function setCalendarStatus(msg){$('calendarStatus').textContent=msg;}
+function setCalendarStatus(msg,retry=false){
+ const status=$('calendarStatus');status.textContent=msg;
+ if(!retry)return;
+ const button=dailyButton('重試日曆',()=>{
+  const focused=document.activeElement===button;
+  void loadCalendarRange(cal.countsReady,true);
+  if(focused){status.tabIndex=-1;status.focus({preventScroll:true});}
+ });
+ status.append(' ',button);
+}
 const calendarParams=extras=>applyWorkScope(new URLSearchParams(extras),cal.owner);
-async function loadCalendarRange(preserve=false){
+async function loadCalendarRange(preserve=false,manualRetry=false){
  if(!calVisible())return;
  const identity=user,id=++cal.rangeRev,[from,to]=calendarWindow(cal.selected,cal.mode);
- if(!preserve){cal.countsReady=false;cal.days.clear();paintCalendarGrid();setCalendarStatus('正在讀取日曆…');}
+ if(!preserve){cal.countsReady=false;cal.days.clear();paintCalendarGrid();}
+ if(!preserve||manualRetry)setCalendarStatus('正在讀取日曆…');
  try{
   const result=await api('tickets/calendar?'+calendarParams({from,to}));
   if(user!==identity||id!==cal.rangeRev||!calVisible())return;
   cal.days=new Map(result.days.map(row=>[row.date,row]));cal.countsReady=true;paintCalendarGrid();setCalendarStatus('');
- }catch(e){if(user===identity&&id===cal.rangeRev&&calVisible())setCalendarStatus('日曆讀取失敗，可再點今天或切換週／月重試。');}
+ }catch(e){if(user===identity&&id===cal.rangeRev&&calVisible())setCalendarStatus('日曆讀取失敗。',true);}
 }
 function paintAgendaRow(t){
  const when=t.status==='done'?'結案 '+(t.closedAt||'時間未記錄') : t.appointment?'預約 '+t.appointment:'期限 '+t.due;

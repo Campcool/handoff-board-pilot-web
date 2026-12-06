@@ -86,7 +86,15 @@ async function loadHistory(append=false){
  const more=$('historyMore');more.disabled=true;$('historyMeta').classList.remove('sr-only');$('historyMeta').textContent='正在查找歷史交辦…';
  try{const r=await api('tickets/history?'+params);if(token!==historyToken||user!==identity)return;
   historyIdentity=identity;historyItems=append?[...historyItems,...r.tickets.filter(t=>!historyItems.some(old=>old.id===t.id))]:r.tickets;historyMore=r.more;historyOffset=r.next;showHistory();
- }catch(e){if(token===historyToken&&user===identity)$('historyMeta').textContent=e.message;}
+ }catch(e){if(token===historyToken&&user===identity){
+  const status=$('historyMeta'),message=document.createElement('span');message.textContent=e.message;status.replaceChildren(message);
+  const button=dailyButton('重試歷史查詢',()=>{
+   const focused=document.activeElement===button;
+   void loadHistory(append);
+   if(focused){status.tabIndex=-1;status.focus({preventScroll:true});}
+  });
+  status.append(' ',button);
+ }}
  finally{if(token===historyToken)more.disabled=false;}
 }
 function historyScopeChanged(){
@@ -108,6 +116,7 @@ $('historyShortcut').onclick=()=>showWorkQueue(true,true);
 $('workPendingView').onclick=()=>showWorkQueue(false);
 $('historyQuery').oninput=()=>{
  ++historyToken;clearTimeout(historyTimer);historyMore=false;$('historyMore').hidden=true;
+ $('historyMeta').classList.remove('sr-only');$('historyMeta').textContent='正在查找歷史交辦…';
  historyTimer=setTimeout(()=>loadHistory(),180);
 };
 $('historySort').onchange=()=>loadHistory();
