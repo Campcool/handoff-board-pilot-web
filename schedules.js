@@ -52,6 +52,29 @@ async function loadDailyPage(row){
   if(focus)(buttons.find(btn=>btn.dataset.key===focus)||row.firstElementChild).focus({preventScroll:true});
  }catch(e){if(valid())pane.replaceChildren(dailyButton('明細讀取失敗，重試',()=>loadDailyPage(row)));}
 }
+let priorityTicket=null;
+function clearCommandPriority(){
+ priorityTicket=null;$('commandPriority').hidden=true;
+}
+$('commandPriority').onclick=()=>{if(priorityTicket&&priorityTicket.identity===user&&priorityTicket.scope===dailyScope)openTicket(priorityTicket.ticket.id,priorityTicket.ticket);};
+async function refreshCommandPriority(identity,scope,revision,today){
+ const state=dailyTotals?.late>0?'late':dailyTotals?.soon>0?'soon':'';
+ if(!state){clearCommandPriority();return;}
+ const p=new URLSearchParams(scope);p.set('state',state);p.set('offset','0');
+ try{
+  const result=await api('tickets/find?'+p);
+  if(user!==identity||dailyScope!==scope||dailyRevision!==revision)return;
+  const now=SGUT_CYCLE.time(new Date());
+  const ticket=(result.tickets||[]).find(t=>deadline(t,today,now)===state);
+  if(!ticket){clearCommandPriority();return;}
+  priorityTicket={ticket,identity,scope};
+  $('commandPriorityLabel').textContent=state==='late'?'優先查看・逾期':'優先查看・今日到期';
+  $('commandPriorityRef').textContent=ticket.id;
+  $('commandPriorityTitle').textContent=ticket.title;
+  $('commandPriority').dataset.urgency=state;
+  $('commandPriority').hidden=false;
+ }catch{if(user===identity&&dailyRevision===revision)clearCommandPriority();}
+}
 async function renderReport(today){
  if(!user)return;
  const params=dailyParams(),scope=params.toString(),key=[scope,today,listRevision].join('|');
@@ -60,7 +83,7 @@ async function renderReport(today){
  dailyKey=key;dailyScope=scope;dailyUser=user;const identity=user,revision=++dailyRevision;
  const banner=$('todayAppointments'),people=$('reportRows');
  dailyError=false;
- if(changed){banner.hidden=true;banner.replaceChildren();people.replaceChildren();dailyTotals=null;}
+ if(changed){clearCommandPriority();banner.hidden=true;banner.replaceChildren();people.replaceChildren();dailyTotals=null;}
  $('reportBoard').hidden=role==='staff';
  try{
   const {groups}=await api('tickets/daily?'+params);
@@ -76,15 +99,18 @@ async function renderReport(today){
    if(!people.children.length)people.replaceChildren();
    for(const person of visible){
     const group=groups.find(g=>g.ownerId===person.id)||{total:0,replied:0},row=dailyPerson(people,person.id);
-    row.firstElementChild.textContent=person.label+' · 已回報／應回報 '+group.replied+'／'+group.total+' · 待追 '+(group.total-group.replied);
+    const summary=row.firstElementChild,needs=Math.max(0,group.total-group.replied);
+    const part=(className,label)=>{const span=document.createElement('span');span.className=className;span.textContent=label;return span;};
+    summary.replaceChildren(part('report-name',person.label),part('report-count','已回報 '+group.replied+'／'+group.total),...(needs?[part('report-follow','待追 '+needs)]:[]));
     if(row.open)loadDailyPage(row);
    }
   }
+  void refreshCommandPriority(identity,scope,revision,today);
   if(drawerOpen&&dailyTotals[drawerOpen]===0){drawerOpen='';filter='all';kickWorkSearch();}
   else render();
  }catch(e){
   if(user!==identity||revision!==dailyRevision)return;
-  dailyError=true;dailyTotals=null;banner.hidden=false;banner.replaceChildren(dailyButton('今日統計讀取失敗，點此重試',()=>{dailyKey='';render();}));
+  clearCommandPriority();dailyError=true;dailyTotals=null;banner.hidden=false;banner.replaceChildren(dailyButton('今日統計讀取失敗，點此重試',()=>{dailyKey='';render();}));
   people.textContent='今日回報尚未取得。';
   if(drawerOpen){drawerOpen='';filter='all';kickWorkSearch();}
   else render();

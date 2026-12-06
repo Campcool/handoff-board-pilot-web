@@ -23,9 +23,9 @@ function entry(){
 async function openBoard(u, progress){
  clearDispatchReceipt();nextScheduleSync=0;
  const [r, defaults]=await Promise.all([fetchBoard(true,u.role),
-  ['admin','lead'].includes(u.role)?api('assignment-defaults').catch(()=>({rows:{}})):null]);
+  ['admin','lead'].includes(u.role)?api('assignment-defaults').catch(()=>null):null]);
  progress?.(67);
- assignmentDefaults=defaults?.rows||{};
+ assignmentDefaults=defaults?.rows||{};assignmentDefaultsAvailable=!(['admin','lead'].includes(u.role))||!!defaults?.rows;
  user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':u.role==='reviewer'?'reviewer':'staff';
  showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
  $('sessionPanel').hidden=true;$('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
