@@ -135,3 +135,18 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem;color
 .session-panel{text-align:center}.session-panel>img{width:104px;height:auto;margin:.3rem 0 .5rem}.session-panel [role=status]{color:var(--sub);margin:.5rem 0}.session-panel .buttonrow{justify-content:center;margin-top:.75rem}
 
 .session-meter{width:min(100%,280px);display:flex;align-items:center;gap:.65rem;margin:.65rem auto .15rem;color:var(--sub);font-size:.82rem;font-variant-numeric:tabular-nums}.session-meter progress{width:100%;min-width:0;height:.6rem;accent-color:#166454}.session-meter span{min-width:3ch;text-align:right}
+
+/* Acceptance preview visual refresh — preserves all existing controls. */
+:root{--wash:#edf2f8;--line:#d6e1ee;--blue:#1854a5}
+body{background:linear-gradient(145deg,#f7f9fc,#eaf0f8);min-height:100vh}
+.frame{width:min(100% - 2rem,1280px)}
+#workHero{background:radial-gradient(ellipse at 95% 0%,#3868a8,transparent 65%),linear-gradient(125deg,#102849,#1b4276);color:white;border:0;box-shadow:0 10px 28px #10284920;padding:clamp(1.2rem,4vw,2.6rem)}
+#workHero .kicker,#workHero .hero-copy>p:last-child{color:#e1ecff}
+#workHero .primary{background:#fff;color:#164681;border-color:#fff}#workHero .outline{background:transparent;color:white;border-color:#b6cce8}
+.tabs{background:#e2eaf5;border:0;border-radius:14px;padding:5px;gap:5px}.tabs button{flex:1;border:0;border-radius:10px;padding:.65rem}.tabs button[aria-pressed=true]{background:white;box-shadow:0 2px 7px #10284915}
+.metric{border-top:4px solid #6b8db9;box-shadow:0 4px 14px #10284909;border-radius:17px;padding:1rem}.metric[data-filter=late]{border-top-color:#b43c50}.metric[data-filter=review]{border-top-color:#b78026}.metric[data-filter=blocked]{border-top-color:#a0253c}.metric strong{font-size:clamp(1.45rem,3vw,2.2rem)}
+.queue{box-shadow:0 5px 20px #10284908}.card{background:white;border-radius:16px;padding:1rem;box-shadow:0 3px 10px #10284908}.card:has(.pill.active){border-left:4px solid #2866ba}.card:has(.pill.review){border-left:4px solid #b78026}.card:has(.pill.done){border-left:4px solid #27805d}.card.overdue{border-left:4px solid #bb4355}
+.timeline li{position:relative}.timeline li:before{content:'';position:absolute;left:-1.15rem;top:.4rem;width:.65rem;height:.65rem;border-radius:50%;background:#2866ba;border:2px solid white}
+@media(min-width:1000px){#list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.frame{width:calc(100% - 1.25rem)}.metric{padding:.65rem .45rem}.tabs button{padding:.5rem .2rem}.card{padding:.85rem}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.card,.metric{transition:box-shadow .16s,transform .16s}.card:hover,.metric:hover{transform:translateY(-2px);box-shadow:0 8px 22px #10284916}}
