@@ -363,3 +363,13 @@ body:has(#workspace:not([hidden])){background:var(--wash);min-height:100vh}
 .report-zero-group>summary:focus-visible,#reportBoard .report-person summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .report-zero-group>summary strong{font-size:.85rem;white-space:nowrap}
 #boardControls:has(#personalReminderSettings[hidden]){display:none}
+
+/* Shared ＋ attachment entry keeps the form focused on the work itself. */
+.dispatch-attachment{margin:8px 0 12px}
+.dispatch-attachment #preview{display:block;max-width:100%;max-height:128px;object-fit:contain;margin:6px 0;border-radius:8px}
+.dispatch-attachment #preview[hidden],.detail-recovery[hidden]{display:none}
+.detail-recovery{padding:8px 10px 10px;border:1px solid var(--line);border-radius:9px;background:var(--archive-surface,#f7f9fb);margin:6px 0 10px}
+.detail-recovery p{margin:4px 0 8px;line-height:1.5;color:var(--sub);overflow-wrap:anywhere}
+.detail-recovery .buttonrow{margin:0}
+.pill.supplement{color:#7d3a13;background:#fff2e6;border:1px solid #ecd2b9}
+.ticket-supplement-reason{font-size:.9rem;line-height:1.5;color:#713911;border-left:3px solid #c1824b;padding:5px 8px;background:#fff7ec;overflow-wrap:anywhere}

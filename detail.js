@@ -9,7 +9,7 @@ const detailForms={
  transfer:['改派承辦人','新承辦將重新接單；原工單、原歷程與預約都會保留。','確認改派'],
 };
 const detailColors=[['','無標記'],['blue','藍色'],['violet','紫色'],['amber','琥珀色'],['teal','青綠色']];
-let transferOptions=[],detailOpener=null,archiveTicket=null,completionDraft=null,acceptNotice='';
+let transferOptions=[],detailOpener=null,archiveTicket=null,completionDraft=null,acceptNotice='',detailMutation=null,recoveryTicket=null;
 const photoObjectUrls=new Set();
 function clearDetailMedia(){for(const u of photoObjectUrls)URL.revokeObjectURL(u);photoObjectUrls.clear();}
 async function fetchDetailMedia(el,path){
@@ -62,15 +62,15 @@ const pendingLabel=t=>t.change?.type==='transfer'?'改派':t.change?.type==='app
 const transferable=t=>['new','active','blocked'].includes(t.status)&&!t.change;
 const currentTicket=()=>archiveTicket?.id===current?archiveTicket:tasks.find(t=>t.id===current);
 function openTicket(id,archived=null){
- if(!archived&&!tasks.some(t=>t.id===id))return;archiveTicket=archived;acceptNotice='';
+ if(!archived&&!tasks.some(t=>t.id===id))return;archiveTicket=archived;acceptNotice='';detailMutation=recoveryTicket=null;
  current=id;detailTrigger=id;detailOpener=document.activeElement;editMode=confirming='';transferOptions=[];
  detail();$('detail').showModal();
 }
 $('detail').addEventListener('close',()=>{
  clearDetailMedia();
- editMode=confirming='';transferOptions=[];archiveTicket=null;completionDraft=null;acceptNotice='';
+ editMode=confirming='';transferOptions=[];archiveTicket=null;completionDraft=null;acceptNotice='';detailMutation=recoveryTicket=null;
  if(detailOpener?.isConnected)detailOpener.focus({preventScroll:true});
- else Array.from($('list').children).find(b=>b.dataset.id===detailTrigger)?.focus({preventScroll:true});
+ else (Array.from($('list').children).find(b=>b.dataset.id===detailTrigger)||(!$('normalBoard').hidden?$('listTitle'):null))?.focus({preventScroll:true});
 });
 function detail(){
  clearDetailMedia();
@@ -81,19 +81,20 @@ function detail(){
  const src=t.schedule, due=deadline(t,day(),SGUT_CYCLE.time(new Date()));
  const live=t.status!=='done',staffUser=actingAsAssignee(t),admin=!staffUser&&['dispatch','lead'].includes(role),collab=!staffUser&&!admin&&isCollaborator(t),reviewer=!staffUser&&role==='reviewer',verify=admin||reviewer;
  const editable=live&&(staffUser||admin);
- const staffWorking=staffUser&&['active','blocked'].includes(t.status);
+ const staffWorking=staffUser&&['active','blocked'].includes(t.status),supplement=staffWorking&&needsSupplement(t);
  const primary=[],choosing=!editMode&&!confirming;
  let next='';
  if(editable){
   if(choosing){
    if(staffUser&&t.status==='new')next=coreButton('accept:next','接單並看下一件','key next-step');
    else if(verify&&t.status==='review'&&!t.change)next=coreButton('confirm:close','驗收結案','key next-step');
+   else if(supplement&&t.change?.type!=='transfer')next=coreButton('mode:review','補件後送驗收','key next-step');
    else if(staffWorking||admin&&!t.change)next=coreButton('mode:note',staffWorking?'回報進度':'新增備註','key next-step');
   }
   if(next.includes('accept:next'))primary.push(coreButton('accept','只接這件'));
-  if(!next.includes('mode:note'))primary.push(coreButton('mode:note','備註'));
+  if(!next.includes('mode:note'))primary.push(coreButton('mode:note',supplement?'回報進度':'備註'));
   primary.push(coreButton(t.change?'mode:pending':'mode:appointment','改約'));
-  if(staffWorking){
+  if(staffWorking&&!next.includes('mode:review')){
    primary.push(t.change?.type==='transfer'?'<button type="button" class="ticket-main-button main" disabled aria-describedby="transferReviewHint">送驗收</button>':coreButton('mode:review','送驗收'));
   }
   if(verify&&t.status==='review'&&!next.includes('confirm:close'))primary.push(coreButton('confirm:close','驗收結案'));
@@ -163,9 +164,13 @@ function detail(){
   '<div class="ticket-dates"><span><strong>預約</strong> '+esc(t.appointment||'未設定')+'</span><span><strong>期限</strong> '+esc(t.due)+(src?.dueTime?' '+esc(src.dueTime):'')+'</span></div></div>'+
   (t.location?'<p><strong>地點</strong> '+esc(t.location)+'</p>':'')+(t.instruction?'<details><summary>詳細說明</summary><p class="ticket-instruction">'+esc(t.instruction)+'</p></details>':'')+original+
   (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':'')+
+  (supplement?'<p class="ticket-supplement-reason">'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
   (next?'<div class="ticket-next" aria-label="建議的下一步">'+next+'</div>':'')+
   '<div class="ticket-control"><div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>'+specialControl+'</div>'+editor+stateStrip+pending+
   '<p class="error" id="detailError" role="alert"></p>'+
+  '<section id="detailRecovery" class="detail-recovery" aria-label="核對工單最新版" hidden><p id="detailRecoveryText" role="status"></p>'+
+  '<div class="buttonrow"><button type="button" class="secondary" data-recover="check">核對最新狀態</button>'+
+  '<button type="button" class="outline" id="rebaseTicket" data-recover="apply" hidden>保留內容，改用最新版本</button></div></section>'+
   '<section class="ticket-history" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">進度歷程 <span>'+logs.length+'</span></h3>'+
   (recent?'<ol class="timeline">'+recent+'</ol>':'<p class="muted">尚無進度。</p>')+
   (older?'<details class="ticket-older"><summary>更早的 '+(logs.length-3)+' 筆</summary><ol class="timeline">'+older+'</ol></details>':'')+'</section>'+media;
@@ -186,6 +191,30 @@ function guardDraft(){
  return !hasDetailDraft()||confirm('這次輸入還沒儲存，要放棄嗎？');
 }
 $('detailBody').onclick=async e=>{
+ const recover=e.target.closest('[data-recover]');
+ if(recover){
+  const original=currentTicket(),identity=user;if(!original||updating)return;
+  const box=$('detailRecoveryText'),apply=$('rebaseTicket');
+  if(recover.dataset.recover==='apply'){
+   if(!recoveryTicket||recoveryTicket.id!==current)return;
+   archiveTicket=recoveryTicket;recoveryTicket=null;apply.hidden=true;
+   box.textContent='已核對最新版，你剛才輸入的文字與照片都保留。確認後再送出。';
+   $('detailError').textContent='';$('progress')?.focus({preventScroll:true});return;
+  }
+  recover.disabled=true;recoveryTicket=null;apply.hidden=true;box.textContent='正在核對工單…';
+  try{
+   const {ticket}=await api('tickets/'+encodeURIComponent(original.id));
+   if(!recover.isConnected||user!==identity||current!==original.id)return;
+   if(!ticket){box.textContent='看不到這張工單。請先保留這次填寫的內容。';return;}
+   const same=Number.isInteger(ticket.revision)&&ticket.ownerId===original.ownerId&&ticket.status===original.status&&JSON.stringify(ticket.change)===JSON.stringify(original.change);
+   const draftMode=['note','review'].includes(editMode)&&same&&actingAsAssignee(ticket)&&['active','blocked'].includes(ticket.status);
+   if(draftMode){recoveryTicket=ticket;apply.hidden=false;}
+   box.textContent='最新狀態：'+(labels[ticket.status]||ticket.status)+'，主責 '+ticket.owner+'。'+(draftMode?'可用最新版本繼續，草稿不會丟失。':'不會自動改派或送出；請先保留草稿，再依最新狀態處理。');
+  }catch(err){
+   if(recover.isConnected&&user===identity)box.textContent=err.status===404?'你目前已無法開啟這張工單，已保留輸入內容。':'暫時讀不到工單，文字與照片仍在，可再試一次。';
+  }finally{recover.disabled=false;}
+  return;
+ }
  const evidence=e.target.closest('[data-evidence]');
  if(evidence){
   const draft=completionDraft;if(!draft||updating)return;
@@ -236,10 +265,14 @@ $('detailBody').onclick=async e=>{
  updating=true;
  const buttons=Array.from($('detailBody').querySelectorAll('[data-step],[data-evidence]'));buttons.forEach(x=>x.disabled=true);
  const label=b.textContent;b.textContent='處理中…';mention('');
+ $('detailRecovery').hidden=true;recoveryTicket=null;
  try{
   const completionPhoto=['review','note'].includes(step)?completionDraft?.photo||undefined:undefined;
-  const r=step==='marker'?await api('tickets/'+t.id+'/marker',{color}):await api('tickets/'+t.id,{step,note,due,category,appointment,owner,completionPhoto});
-  setBoardData(r);editMode=confirming='';render();
+  const payload={step,note,due,category,appointment,owner,completionPhoto};
+  const signature=JSON.stringify([t.id,payload]);
+  if(step!=='marker'&&detailMutation?.signature!==signature)detailMutation={signature,key:crypto.randomUUID()};
+  const r=step==='marker'?await api('tickets/'+t.id+'/marker',{color}):await api('tickets/'+t.id,{...payload,writeKey:detailMutation.key,expectedRevision:t.revision});
+  detailMutation=null;setBoardData(r);editMode=confirming='';render();
   if(archiveTicket){archiveTicket=r.selected?{...r.selected,closedAt:r.selected.closedAt||archiveTicket.closedAt}:null;if(archiveTicket?.status==='done')updateHistoryEntry(archiveTicket);}
   if(step==='close')invalidateHistory();
   if(continueAccept&&$('detail').open&&current===t.id){
@@ -264,6 +297,14 @@ $('detailBody').onclick=async e=>{
   if(typeof refreshFlowPush==='function')void refreshFlowPush();
   if(['staff','dispatch','reviewer'].includes(role))loadPersonalReminders(true);
   toast(r.entry);
- }catch(e){mention(e.status===409?'工單狀態有變動。請先複製尚未送出的文字，關閉後再重新整理。':e.message);}
+ }catch(e){
+  if(e.status===409||e.status===404){
+   mention(e.message+' 未清除輸入的文字或照片。');
+   $('detailRecoveryText').textContent='可先核對最新狀態，不必關掉這個畫面。';
+   $('rebaseTicket').hidden=true;$('detailRecovery').hidden=false;
+  }else if(!e.status||e.status>=500){
+   mention('尚未確認送出結果，文字與照片仍在。網路恢復後可用原內容再試一次。');
+  }else mention(e.message);
+ }
  finally{b.textContent=label;buttons.forEach(x=>x.disabled=false);updating=false;}
 };
