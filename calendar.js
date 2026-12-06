@@ -33,10 +33,10 @@ function showBoardPage(page){
  if(view!=='calendar'){cal.rangeRev++;cal.dayRev++;clearTimeout(cal.refreshTimer);}
 }
 function calendarOwners(){
- const select=$('calendarOwner');$('calendarScope').hidden=role==='staff';
+ const select=$('calendarOwner'),people=workPeople();$('calendarScope').hidden=role==='staff';
  if(!cal.ownerReady){cal.owner=role==='staff'?'':$('managerStaff').value;cal.ownerReady=true;}
- select.replaceChildren(new Option('全看｜全部人員',''),...staff.map(p=>new Option(p.label+(p.id===user?.id?'（我）':''),p.id)));
- if(!staff.some(p=>p.id===cal.owner))cal.owner='';
+ select.replaceChildren(new Option('全看｜全部人員',''),...people.map(p=>new Option(p.id===user?.id?'我｜'+p.label:p.label,p.id)));
+ if(!people.some(p=>p.id===cal.owner))cal.owner='';
  select.value=cal.owner;
  const showTeam=role!=='staff'&&!cal.owner;
  $('calendarTeamKey').hidden=!showTeam;
