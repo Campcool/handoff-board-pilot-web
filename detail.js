@@ -58,10 +58,26 @@ $('detailBody').addEventListener('change', e=>{
 });
 const detailsButton=(key,label)=>action(key,label,'ticket-inline');
 const coreButton=(key,label,kind='main')=>action(key,label,'ticket-main-button '+kind);
+const specialIcons={
+ person:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h3m5 1v6m-3-3h6"/>',
+ palette:'<path d="M12 3a9 9 0 1 0 0 18h1a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.6h2a4 4 0 0 0 4-4C21 7 17 3 12 3Z"/><path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01"/>',
+ tag:'<path d="M3 4h8l9 9-7 7-9-9V4Z"/><circle cx="8" cy="8" r="1"/>',
+ bell:'<path d="M18 8a6 6 0 0 0-12 0v6l-2 3h16l-2-3V8Zm-8 12h4"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-3-2.5h6"/>',
+ flag:'<path d="M5 21V4m0 1c5-5 8 4 14 0v10c-6 4-9-5-14 0"/>',
+ reply:'<path d="m9 6-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v3"/>'
+};
+const specialRow=(key,label,description,icon,tone)=>{
+ const descriptionId='special-'+key.replace(':','-');
+ return '<button type="button" class="ticket-menu-item" aria-label="'+esc(label)+'" aria-describedby="'+descriptionId+'" data-step="'+key+'" data-tone="'+tone+'"><span class="ticket-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+specialIcons[icon]+'</svg></span><span class="ticket-menu-text"><strong>'+esc(label)+'</strong><small id="'+descriptionId+'">'+esc(description)+'</small></span><span class="ticket-menu-arrow" aria-hidden="true">›</span></button>';
+};
+let detailReturnStep='';
+
 const pendingLabel=t=>t.change?.type==='transfer'?'改派':t.change?.type==='appointment'?'改約':'期限變更';
 const transferable=t=>['new','active','blocked'].includes(t.status)&&!t.change;
 const currentTicket=()=>archiveTicket?.id===current?archiveTicket:tasks.find(t=>t.id===current);
 function openTicket(id,archived=null){
+ detailReturnStep='';
  if(!archived&&!tasks.some(t=>t.id===id))return;archiveTicket=archived;acceptNotice='';detailMutation=recoveryTicket=null;
  current=id;detailTrigger=id;detailOpener=document.activeElement;editMode=confirming='';transferOptions=[];
  detail();$('detail').showModal();
@@ -106,15 +122,16 @@ function detail(){
   else primary.push(coreButton('confirm:close','協助驗收結案'));
  }
  const special=[];
- if(staffUser&&t.appointment&&live)special.push(detailsButton('special:reminder','提醒設定'));
- if(editable&&transferable(t))special.push(detailsButton('mode:transfer','修改處理人'));
- if(role!=='manager')special.push(detailsButton('mode:marker','案件顏色'));
- if(editable&&admin&&role==='dispatch')special.push(detailsButton('mode:categorize','調整分類'));
- if(staffWorking){special.push(detailsButton('mode:block','標記卡關'));if(!t.change)special.push(detailsButton('mode:reschedule','變更完成期限'));}
- if(verify&&t.status==='review')special.push(detailsButton('mode:return','退回補件'));
- const specialControl=special.length?'<details class="ticket-special"><summary>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>':'';
+ if(editable&&transferable(t))special.push(specialRow('mode:transfer',staffUser?'申請改派':'改派承辦人',staffUser?'有人可以接手？先送主管確認。':'換一位主責，原本的進度會保留。','person','blue'));
+ if(editable&&admin&&role==='dispatch')special.push(specialRow('mode:categorize','調整分類','讓這件工單出現在正確的分類。','tag','blue'));
+ if(staffWorking&&!t.change)special.push(specialRow('mode:reschedule','申請延後或提前期限','改的是完成期限，不是預約時間。','calendar','blue'));
+ if(staffUser&&t.appointment&&live)special.push(specialRow('special:reminder','設定提醒','選擇這張工單要提前多久提醒你。','bell','green'));
+ if(role!=='manager')special.push(specialRow('mode:marker','加上顏色標記','只有你看得到，不會變更工單狀態。','palette','green'));
+ if(staffWorking)special.push(specialRow('mode:block','標記卡關','讓主管知道你遇到什麼、需要誰協助。','flag','amber'));
+ if(verify&&t.status==='review')special.push(specialRow('mode:return','退回補件','說明要補什麼，工單會回到承辦人手上。','reply','amber'));
+ const specialControl=special.length?'<details class="ticket-special"><summary><span class="special-dots" aria-hidden="true">···</span>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>':'';
  const stateStrip=staffUser&&t.status==='new'?'<p class="ticket-next-hint">先接單，再回報進度或送驗收。</p>':'';
- const pending=t.change?'<div class="ticket-state"><div><strong>待審'+pendingLabel(t)+'</strong><div>'+esc(t.change.label||t.change.appointment||t.change.due)+'｜'+esc(t.change.note)+'</div></div>'+
+ const pending=t.change?'<div class="ticket-state"><div><strong>待確認：'+pendingLabel(t)+'</strong><p class="ticket-request-value">'+esc(t.change.label||t.change.appointment||t.change.due)+'</p><p class="ticket-request-note">'+esc(t.change.note)+'</p></div>'+
   (staffWorking&&t.change.type==='transfer'?'<p id="transferReviewHint">改派審核中，目前仍由你承辦，可繼續備註。審核完成後，由當時的承辦人送驗收。</p>':'')+
   (admin?'<div class="buttonrow">'+coreButton('confirm:approve','同意',editMode||confirming?'main':'key')+detailsButton('confirm:decline','退回')+'</div>':'')+'</div>':'';
  let editor='';
@@ -124,25 +141,27 @@ function detail(){
    const description=editMode==='pending'?'已有待審'+pendingLabel(t)+'，請等審核完成再改約。':t.status==='new'?'承辦人要先接單，再回報完工並送驗收。':t.status==='review'?'已送驗收，等待驗收確認。':'承辦人送驗收後，才可以驗收結案。';
    editor='<section class="ticket-editor" aria-label="流程說明" tabindex="-1"><p>'+esc(description)+'</p>'+detailsButton('cancel','知道了')+'</section>';
   }else if(editMode==='marker'){
-   title='案件顏色';hint='只改你看到的顏色，不改工單狀態，也不影響同事。';submit='儲存顏色';
-   fields='<div class="ticket-colors">'+detailColors.map(([key,label])=>'<label class="ticket-color-choice"><input type="radio" name="ticketColor" value="'+esc(key)+'"'+((t.marker||'')===key?' checked':'')+'><span class="swatch mark-'+key+'" aria-hidden="true"></span>'+esc(label)+'</label>').join('')+'</div>';
+   title='加上顏色標記';hint='用顏色方便自己找工單。只有你看得到，工單狀態不會改變。';submit='儲存顏色';
+   fields='<div class="ticket-colors">'+detailColors.map(([key,label])=>'<label class="ticket-color-choice"><input type="radio" name="ticketColor" value="'+esc(key)+'"'+((t.marker||'')===key?' checked':'')+'><span class="swatch mark-'+key+'" aria-hidden="true"></span><span>'+esc(label)+'</span><span class="choice-check" aria-hidden="true">✓</span>'+'</label>').join('')+'</div>';
   }else if(editMode==='categorize'){
-   title='調整分類';hint='修改後會保留異動紀錄。';submit='儲存分類';
+   title='調整分類';hint='改完可用新分類查找，原來的分類仍保留在歷程。';submit='儲存分類';
    fields='<label for="newCategory">新工作分類</label><select id="newCategory">'+categoryOptions(false,t.category)+'</select>';
   }else if(detailForms[editMode]){
    [title,hint,submit]=detailForms[editMode];
+   if(editMode==='note'&&staffWorking){title='回報進度';hint='讓主管知道做到哪裡、接下來要做什麼。';submit='儲存回報';}
    if(editMode==='appointment'){
     if(staffUser){submit='送出改約申請';hint+='審核前維持原預約。';}
     fields='<label for="rebookAt">新的預約時間</label><input type="datetime-local" id="rebookAt" min="'+day()+'T'+SGUT_CYCLE.time(new Date())+'" max="'+esc(t.due)+'T'+esc(src?.dueTime||'23:59')+'" value="'+esc(t.appointment?.replace(' ','T')||'')+'">';
    }
    if(editMode==='transfer'){
-    if(t.scoped&&staffUser){submit='申請改派';hint='核准前仍由你承辦，核准後由新承辦接單。';}
+    if(t.scoped&&staffUser){title='申請改派';submit='送出改派申請';hint='主管核准前仍由你承辦；核准後，再由新承辦人接單。';}
     fields='<label for="transferTo">新承辦人</label><select id="transferTo"><option value="">選擇承辦人</option>'+transferOptions.filter(s=>s.id!==t.ownerId).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+'</option>').join('')+'</select>';
    }
    if(editMode==='reschedule')fields='<label for="newDue">新完成期限</label><input type="date" id="newDue" min="'+day()+'">';
    const reason=['appointment','transfer','return','reschedule'].includes(editMode);
    const min=['note','appointment','transfer'].includes(editMode);
-   fields+='<label for="progress">'+(reason?'原因／說明':'備註內容')+'</label><textarea id="progress" rows="3" maxlength="240"'+(min?' aria-describedby="detailMin"':'')+'></textarea>'+(min?'<p class="muted detail-min" id="detailMin">至少五個字。</p>':'');
+   const prompts={note:'例如：已完成哪一步，接下來要做什麼？',appointment:'例如：需等廠商到場，改約下午。',transfer:'說明為什麼改派，以及要交接的事。',review:'寫下完成項目與驗收時要確認的地方。',return:'寫下缺少的資料或要重做的項目。',block:'寫下卡在哪裡、需要誰協助。',reschedule:'說明要改期限的原因。'};
+   fields+='<label for="progress">'+(reason?'原因與說明':editMode==='review'?'完工說明':editMode==='block'?'卡關原因':'這次的進度')+'</label><textarea id="progress" rows="4" maxlength="240" placeholder="'+esc(prompts[editMode]||'')+'"'+(min?' aria-describedby="detailMin"':'')+'></textarea><div class="detail-input-guide"><span id="detailMin">'+(min?'至少 5 個字':'')+'</span><span id="detailCount">0 / 240</span></div>';
    if(completionDraft)fields+=completionControls;
   }
   if(title)editor='<section class="ticket-editor" aria-label="'+esc(title)+'" tabindex="-1"><h3>'+esc(title)+'</h3><p class="muted">'+esc(hint)+'</p>'+fields+'<div class="ticket-submit-row">'+coreButton(editMode,submit,editMode==='return'?'caution':'key')+detailsButton('cancel','取消')+'</div></section>';
@@ -159,6 +178,7 @@ function detail(){
  const source=src?'<details class="detail-fold"><summary>排程來源</summary><div class="detail-fold-body"><p>定期開單：'+esc(src.openAt)+'</p>'+(src.checklist?'<p class="schedule-note">'+esc(src.checklist)+'</p>':'')+(src.checkId?'<p>原檢查表：'+esc(src.checkId)+'</p>':'')+(src.checkUrl?.startsWith('https://')?'<a href="'+esc(src.checkUrl)+'" target="_blank" rel="noopener noreferrer">開啟原檢查表</a>':'')+'</div></details>':'';
  const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p><time>'+esc(x.time)+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time>'+(x.evidence?'<details class="detail-evidence"><summary>查看這次回報的照片</summary><img loading="lazy" class="detailpic" alt="回報照片" data-media="'+esc(photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence)))+'"></details>':'')+'</li>';
  const latest=logs[0],older=logs.slice(1);
+ $('detail').classList.toggle('editing-ticket',Boolean(editor));
  $('taskRef').innerHTML=badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'');
  const fact=(label,value)=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>';
  const dueText=t.due?t.due+(src?.dueTime?' '+src.dueTime:''):'未設定';
@@ -167,18 +187,29 @@ function detail(){
  const extra='<details class="detail-fold"><summary>案件資訊</summary><dl class="detail-label-rows detail-fold-body">'+fact('分類',SGUT_CATEGORIES.label(t.category))+(t.collaborators?.length?fact('協辦人',t.collaborators.map(p=>p.label).join('、')):'')+(!t.appointment?fact('預約時間','未設定'):'')+fact('工單號',t.id)+'</dl></details>';
  const prior=older.length?'<details class="detail-fold"><summary>較早的歷程 <span>'+older.length+' 筆</span></summary><ol class="timeline">'+older.map(fmt).join('')+'</ol></details>':'';
  const controls=(primary.length||specialControl)?'<div class="ticket-control">'+(primary.length?'<div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>':'')+specialControl+'</div>':'';
- $('detailBody').innerHTML=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+
+ const overview=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+
   '<section class="detail-latest" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">最新進度</h3>'+
   (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+job+
   (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':'')+
   (supplement?'<p class="ticket-supplement-reason"><strong>待補件</strong><br>'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
   pending+(next?'<div class="ticket-next" aria-label="建議的下一步">'+next+stateStrip+'</div>':'')+
-  controls+editor+
-  '<p class="error" id="detailError" role="alert"></p>'+
+  controls;
+ const editorSummary='<div class="ticket-context"><span><b>主責</b> '+esc(t.owner||'未指定')+'</span><span><b>期限</b> '+esc(dueText)+'</span></div>';
+ $('detailBody').innerHTML=(editor?editorSummary+editor:overview)+
+  '<p class="error ticket-error" id="detailError" role="alert"></p>'+
   '<section id="detailRecovery" class="detail-recovery" aria-label="核對工單最新版" hidden><p id="detailRecoveryText" role="status"></p>'+
   '<div class="buttonrow"><button type="button" class="secondary" data-recover="check">核對最新狀態</button>'+
   '<button type="button" class="outline" id="rebaseTicket" data-recover="apply" hidden>保留內容，改用最新版本</button></div></section>'+
-  '<div class="detail-folds">'+extra+original+prior+source+'</div>';
+  (editor?'':'<div class="detail-folds">'+extra+original+prior+source+'</div>');
+ const specialMenu=$('detailBody').querySelector('.ticket-special');
+ specialMenu?.addEventListener('toggle',()=>{
+  if(!specialMenu.open||!specialMenu.isConnected)return;
+  const pane=$('detailBody'), edges=pane.getBoundingClientRect();
+  const below=specialMenu.getBoundingClientRect().bottom-edges.bottom+12;
+  const room=specialMenu.querySelector('summary').getBoundingClientRect().top-edges.top-8;
+  if(below>0&&room>0)pane.scrollTop+=Math.min(below,room);
+ });
+ $('progress')?.addEventListener('input',e=>{$('detailCount').textContent=e.target.value.length+' / 240';});
  for(const image of $('detailBody').querySelectorAll('img[data-media]')){
   const holder=image.closest('details');
   holder.addEventListener('toggle',()=>{if(holder.open)void fetchDetailMedia(image,image.dataset.media);});
@@ -243,14 +274,14 @@ $('detailBody').onclick=async e=>{
    catch(e){mention(e.message);return;}finally{b.disabled=false;}
    if(! $('detail').open||current!==id)return;
   }
-  editMode=mode;confirming='';acceptNotice='';detail();
+  detailReturnStep=step;editMode=mode;confirming='';acceptNotice='';detail();$('detail').scrollTop=0;$('detailBody').scrollTop=0;
   ($('rebookAt')||$('transferTo')||$('progress')||$('newCategory')||$('detailBody').querySelector('[name=ticketColor],.ticket-editor[tabindex]'))?.focus();return;
  }
  if(step.startsWith('confirm:')){
-  if(!guardDraft())return;confirming=step.slice(8);editMode='';detail();$('detailBody').querySelector('[data-step="cancel"]')?.focus();return;
+  if(!guardDraft())return;detailReturnStep=step;confirming=step.slice(8);editMode='';detail();$('detail').scrollTop=0;$('detailBody').scrollTop=0;$('detailBody').querySelector('[data-step="cancel"]')?.focus();return;
  }
  if(step==='cancel'){
-  if(!guardDraft())return;editMode=confirming='';detail();($('detailBody').querySelector('.ticket-main-button')||$('detailBody').querySelector('summary'))?.focus();return;
+  if(!guardDraft())return;editMode=confirming='';detail();const back=[...$('detailBody').querySelectorAll('[data-step]')].find(el=>el.dataset.step===detailReturnStep);(back?.closest('.ticket-special')?.querySelector('summary')||back||$('detailBody').querySelector('.next-step, summary'))?.focus();detailReturnStep='';return;
  }
  const note=$('progress')?.value.trim()||'',due=$('newDue')?.value||'',category=$('newCategory')?.value,appointment=$('rebookAt')?.value,owner=$('transferTo')?.value,color=$('detailBody').querySelector('[name=ticketColor]:checked')?.value;
  if(completionDraft?.pending)return;
