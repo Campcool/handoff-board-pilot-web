@@ -1,0 +1,182 @@
+'use strict';
+async function fetchBoard(force=false,accountRole=user?.role){
+ if(accountRole==='lead')return api('tickets');
+ if(!force&&Date.now()<nextScheduleSync)return api('tickets');
+ try{
+  const r=await api('recurring/sync',{});
+  nextScheduleSync=Date.now()+(r.more?20_000:60_000);
+  return r;
+ }catch(e){
+  if(e.status===401)throw e;
+  nextScheduleSync=Date.now()+30_000;
+  return {...await api('tickets'),scheduleFailure:true};
+ }
+}
+let dailyKey='',dailyScope='',dailyUser=null,dailyTotals=null,dailyRevision=0,dailyError=false;
+const dailyParams=()=>new URLSearchParams({owner:role==='staff'?'':$('managerStaff').value,category:$('categoryFilter').value});
+function dailyButton(label,callback){
+ const button=document.createElement('button');button.type='button';button.className='link';button.textContent=label;button.onclick=callback;return button;
+}
+async function openDailyTicket(id){
+ const identity=user;
+ try{
+  const result=await api('tickets/find?'+new URLSearchParams({id}));
+  if(user!==identity)return;
+  if(result.tickets[0])openTicket(id,result.tickets[0]);else toast('工單已結案或已改派，請重新整理。');
+ }catch(e){if(user===identity)toast(e.message);}
+}
+function dailyPerson(parent,key){
+ let row=Array.from(parent.children).find(el=>el.dataset.group===key);
+ if(row)return row;
+ row=document.createElement('details');row.className='report-person';row.dataset.group=key;row.offset=0;
+ row.append(document.createElement('summary'),document.createElement('div'));parent.append(row);
+ row.ontoggle=()=>{if(row.open)loadDailyPage(row);};return row;
+}
+async function loadDailyPage(row){
+ const revision=row.request=(row.request||0)+1,identity=user,scope=dailyScope;
+ const params=dailyParams(),key=row.dataset.group,pane=row.lastElementChild;
+ params.set('view',key==='appointments'?'appointments':'person');params.set('offset',row.offset);
+ if(key!=='appointments')params.set('owner',key);
+ const valid=()=>row.isConnected&&row.request===revision&&user===identity&&scope===dailyScope;
+ try{
+  const r=await api('tickets/daily?'+params);if(!valid())return;
+  if(!r.rows.length&&row.offset){row.offset=0;return loadDailyPage(row);}
+  const focus=pane.contains(document.activeElement)?document.activeElement.dataset.key:null;
+  const buttons=r.rows.map(t=>{
+   const text=key==='appointments'?t.appointment.slice(11)+' · '+t.owner:t.reported?'已回報':'待追';
+   const button=dailyButton(t.id+' · '+t.title+' · '+text,()=>openDailyTicket(t.id));button.dataset.key=t.id;return button;
+  });
+  function page(label,delta){const btn=dailyButton(label,()=>{row.offset+=delta;loadDailyPage(row);});btn.dataset.key=label;buttons.push(btn);}
+  if(row.offset)page('上一頁',-20);if(r.more)page('下一頁',20);
+  pane.replaceChildren(...buttons);if(!buttons.length)pane.textContent='沒有符合的工單。';
+  if(focus)(buttons.find(btn=>btn.dataset.key===focus)||row.firstElementChild).focus({preventScroll:true});
+ }catch(e){if(valid())pane.replaceChildren(dailyButton('明細讀取失敗，重試',()=>loadDailyPage(row)));}
+}
+async function renderReport(today){
+ if(!user)return;
+ const params=dailyParams(),scope=params.toString(),key=[scope,today,listRevision].join('|');
+ if(dailyKey===key&&dailyUser===user)return;
+ const changed=scope!==dailyScope||dailyUser!==user;
+ dailyKey=key;dailyScope=scope;dailyUser=user;const identity=user,revision=++dailyRevision;
+ const banner=$('todayAppointments'),people=$('reportRows');
+ dailyError=false;
+ if(changed){banner.hidden=true;banner.replaceChildren();people.replaceChildren();dailyTotals=null;}
+ $('reportBoard').hidden=role==='staff';
+ try{
+  const {groups}=await api('tickets/daily?'+params);
+  if(user!==identity||revision!==dailyRevision)return;
+  dailyTotals=Object.fromEntries(['late','soon','new','working','review','change','blocked','appointments'].map(k=>[k,groups.reduce((n,g)=>n+(Number(g[k])||0),0)]));
+  if(!banner.querySelector('details'))banner.replaceChildren();
+  const appointments=dailyPerson(banner,'appointments');appointments.firstElementChild.textContent='今日預約 '+dailyTotals.appointments+' 件';
+  banner.hidden=dailyTotals.appointments===0;
+  if(!banner.hidden&&appointments.open)loadDailyPage(appointments);
+  if(role!=='staff'){
+   const visible=staff.filter(s=>!params.get('owner')||params.get('owner')===s.id);
+   for(const child of Array.from(people.children))if(!visible.some(s=>s.id===child.dataset.group))child.remove();
+   if(!people.children.length)people.replaceChildren();
+   for(const person of visible){
+    const group=groups.find(g=>g.ownerId===person.id)||{total:0,replied:0},row=dailyPerson(people,person.id);
+    row.firstElementChild.textContent=person.label+' · 已回報／應回報 '+group.replied+'／'+group.total+' · 待追 '+(group.total-group.replied);
+    if(row.open)loadDailyPage(row);
+   }
+  }
+  if(drawerOpen&&dailyTotals[drawerOpen]===0){drawerOpen='';filter='all';kickWorkSearch();}
+  else render();
+ }catch(e){
+  if(user!==identity||revision!==dailyRevision)return;
+  dailyError=true;dailyTotals=null;banner.hidden=false;banner.replaceChildren(dailyButton('今日統計讀取失敗，點此重試',()=>{dailyKey='';render();}));
+  people.textContent='今日回報尚未取得。';
+  if(drawerOpen){drawerOpen='';filter='all';kickWorkSearch();}
+  else render();
+ }
+}
+
+const presets={fire:['消防巡檢','fire'],meeting:['會議室巡檢','meeting'],water:['飲水機巡檢','water'],lock:['磁力鎖巡檢','access_device'],service:['設備保養','service'],ritual:['週期祭祀','ritual','lunar'],contract:['合約續約','contract']};
+let scheduleRows=[],scheduleEdit=null,scheduleBusy=false;
+const kinds=SGUT_CYCLE.names;
+$('scheduleKind').innerHTML='<option value="">選擇頻率</option>'+Object.entries(kinds).map(([id,label])=>'<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');
+function showSchedules(show){
+ $('schedulePage').hidden=!show;$('normalBoard').hidden=show;$('workHero').hidden=show;
+ $('openSchedules').setAttribute('aria-pressed',String(show));
+ $('boardTab').setAttribute('aria-pressed',String(!show));
+}
+$('openSchedules').onclick=()=>{
+ if(user?.role!=='admin')return;
+ showSchedules(true);$('scheduleTitle').focus();loadSchedules();
+};
+function timingFields(){
+ const kind=$('scheduleKind').value,anchor=$('scheduleAnchor').value,lead=Number($('scheduleLead').value),grace=Number($('scheduleGrace').value);
+ const special=kind==='lunar'||kind==='once';
+ $('leapRow').hidden=kind!=='lunar';
+ $('scheduleMode').disabled=special;if(special)$('scheduleMode').value='fixed';
+ let next=SGUT_CYCLE.next(kind,anchor,day(),$('scheduleLeap').checked);
+ if(scheduleEdit&&['kind','anchor','mode','leap'].every(k=>({kind,anchor,mode:$('scheduleMode').value,leap:kind==='lunar'&&$('scheduleLeap').checked})[k]===scheduleEdit[k]))next=scheduleEdit.next;
+ $('schedulePreview').textContent=next&&Number.isInteger(lead)&&lead>=0&&lead<=90&&Number.isInteger(grace)&&grace>=0&&grace<=90?
+  '開立 '+SGUT_CYCLE.add(next,-lead)+' '+$('scheduleOpenAt').value+'｜預約 '+next+' '+$('scheduleAppointment').value+'｜期限 '+SGUT_CYCLE.add(next,grace)+' '+$('scheduleDueAt').value:
+  scheduleEdit?.waiting?'本次尚未驗收結案，下一次將依實際完工日計算。':'設定起算日與頻率後，可預覽開單、預約與完成期限。';
+}
+$('scheduleForm').addEventListener('input',timingFields);
+$('schedulePreset').onchange=()=>{
+ const p=presets[$('schedulePreset').value];if(!p)return;
+ $('scheduleName').value=p[0];$('scheduleCategory').value=p[1];$('scheduleKind').value=p[2]||'';$('scheduleMode').value='fixed';timingFields();
+};
+function formOpen(r=null){
+ scheduleEdit=r;$('scheduleForm').reset();$('scheduleFormError').textContent='';
+ $('scheduleFormTitle').textContent=r?'編輯定期交辦':'新增定期交辦';
+ $('scheduleCategory').innerHTML=categoryOptions(false,r?.category);
+ $('scheduleOwner').innerHTML='<option value="">選擇承辦人</option>'+staff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.label)+'</option>').join('');
+ const fields={scheduleName:r?.title??'',scheduleOwner:r?.owner??'',scheduleKind:r?.kind??'',scheduleMode:r?.mode??'fixed',scheduleAnchor:r?.anchor??day(),scheduleAppointment:r?.appointTime??'09:00',scheduleLead:r?.lead??0,scheduleOpenAt:r?.openTime??'08:00',scheduleGrace:r?.grace??0,scheduleDueAt:r?.dueTime??'17:00',scheduleCheckId:r?.checkId??'',scheduleCheckUrl:r?.checkUrl??'',scheduleChecklist:r?.checklist??''};
+ for(const [id,val] of Object.entries(fields))$(id).value=val;
+ $('scheduleLeap').checked=r?.leap===true;timingFields();$('scheduleDlg').showModal();$('scheduleName').focus();
+}
+$('scheduleAdd').onclick=()=>formOpen();
+$('scheduleClose').onclick=()=>{if(!scheduleBusy)$('scheduleDlg').close();};
+$('scheduleDlg').addEventListener('cancel',e=>{if(scheduleBusy)e.preventDefault();});
+function renderSchedules(){
+ const view=$('scheduleView').value,groups=new Map(),today=day();
+ if(view==='calendar'){
+  for(const r of scheduleRows.filter(x=>x.active&&x.next)){
+   for(let n=r.next,i=0;n&&n<=SGUT_CYCLE.add(today,30)&&i<8;i++){
+    const list=groups.get(n)||[];list.push(r);groups.set(n,list);
+    n=r.mode==='completion'?'':SGUT_CYCLE.next(r.kind,r.anchor,SGUT_CYCLE.add(n,1),r.leap);
+   }
+  }
+ }else for(const r of scheduleRows){
+  const group=view==='frequency'?kinds[r.kind]:SGUT_CATEGORIES.label(r.category).split('／')[0];
+  const list=groups.get(group)||[];list.push(r);groups.set(group,list);
+ }
+ $('scheduleList').innerHTML=[...groups].sort(([a],[b])=>a.localeCompare(b,'zh-TW')).map(([key,rows])=>'<details class="report-person"'+(view==='calendar'?' open':'')+'><summary>'+esc(key)+' · '+rows.length+' 項</summary>'+rows.map(r=>{
+  const state=r.active?(r.waiting?'等本次結案':r.next?'啟用':'已完成排程'):'已停用',n=view==='calendar'?key:r.next;
+  return '<article class="schedule-row"><div><h3>'+esc(r.title)+'</h3><p>'+esc(SGUT_CATEGORIES.label(r.category))+' · '+esc(r.surname)+' · '+esc(kinds[r.kind])+' · '+(r.mode==='completion'?'完工起算':'固定週期')+'</p><p>'+esc(state)+(n?'｜預約 '+esc(n)+' '+esc(r.appointTime):'')+(r.last?'｜最近已開 '+esc(r.last):'')+'</p>'+(n?'<p>開立 '+esc(SGUT_CYCLE.add(n,-r.lead))+' '+esc(r.openTime)+'｜期限 '+esc(SGUT_CYCLE.add(n,r.grace))+' '+esc(r.dueTime)+'</p>':'')+'</div><div class="buttonrow"><button type="button" class="secondary" data-edit-schedule="'+r.id+'">編輯</button><button type="button" class="link" data-toggle-schedule="'+r.id+'">'+(r.active?'停用':'啟用')+'</button></div></article>';
+ }).join('')+'</details>').join('')||'<p class="muted">'+(view==='calendar'?'近 30 天沒有排程。':'還沒有定期交辦。可以先用範例新增一項。')+'</p>';
+}
+async function loadSchedules(){
+ try{$('scheduleError').textContent='';scheduleRows=(await api('recurring')).rows;renderSchedules();}
+ catch(e){$('scheduleError').textContent=e.message;}
+}
+$('scheduleView').onchange=renderSchedules;
+$('scheduleList').onclick=async e=>{
+ const btn=e.target.closest('[data-edit-schedule],[data-toggle-schedule]');if(!btn||scheduleBusy)return;
+ const r=scheduleRows.find(x=>x.id===Number(btn.dataset.editSchedule||btn.dataset.toggleSchedule));if(!r)return;
+ if(btn.dataset.editSchedule){formOpen(r);return;}
+ btn.disabled=true;
+ try{await api('recurring',{id:r.id,revision:r.revision,action:r.active?'pause':'resume'});await loadSchedules();}
+ catch(e){await loadSchedules();$('scheduleError').textContent=e.message;}
+ finally{btn.disabled=false;}
+};
+$('scheduleForm').onsubmit=async e=>{
+ e.preventDefault();if(scheduleBusy)return;
+ const v=id=>$(id).value;
+ const data={id:scheduleEdit?.id,revision:scheduleEdit?.revision,title:v('scheduleName').trim(),category:v('scheduleCategory'),owner:v('scheduleOwner'),kind:v('scheduleKind'),mode:v('scheduleMode'),anchor:v('scheduleAnchor'),lead:Number(v('scheduleLead')),grace:Number(v('scheduleGrace')),openTime:v('scheduleOpenAt'),appointTime:v('scheduleAppointment'),dueTime:v('scheduleDueAt'),leap:$('scheduleLeap').checked,checkId:v('scheduleCheckId'),checkUrl:v('scheduleCheckUrl'),checklist:v('scheduleChecklist')};
+ scheduleBusy=true;$('scheduleSave').disabled=true;$('scheduleFormError').textContent='';
+ try{await api('recurring',data);$('scheduleDlg').close();await runSchedules();}
+ catch(e){$('scheduleFormError').textContent=e.message;}
+ finally{scheduleBusy=false;$('scheduleSave').disabled=false;}
+};
+async function runSchedules(){
+ const b=$('scheduleRun');b.disabled=true;$('scheduleStatus').textContent='';
+ try{const r=await api('recurring/sync',{});setBoardData(r);render();showSchedules(true);await loadSchedules();$('scheduleStatus').textContent=(r.generated?'新增 '+r.generated+' 張工單。':'沒有新增工單。')+(r.more?' 還有待檢查排程，可再次點選。':'');}
+ catch(e){$('scheduleError').textContent=e.message;}
+ finally{b.disabled=false;}
+}
+$('scheduleRun').onclick=runSchedules;

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://handoff-pilot-api.charmingchen.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102849">
+<title>交辦通｜工作台</title><link rel="stylesheet" href="style.css">
+<script src="recurrence.js" defer></script><script src="categories.js" defer></script><script src="queue.js" defer></script><script src="deploy-config.js" defer></script><script src="app.js" defer></script><script src="detail.js" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js" defer></script><script src="personal-reminders.js" defer></script><script src="pwa.js" defer></script><script src="accounts.js" defer></script>
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="flow-192.png"><meta name="theme-color" content="#102849">
+</head>
+<body>
+<a class="skip" href="#workspace">跳到工作台</a>
+<header class="mast"><div class="frame mast-inner">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 16h7l4-8h3M5 8h5m5 8h4"/></svg></span><div><strong>交辦通</strong><span>工作台</span></div></div>
+  <div class="mast-right"><span class="preview-tag">驗收版</span><button id="accountMenu" class="account-toggle" hidden>帳號設定</button></div>
+</div></header>
+<main class="frame">
+<section id="loginPanel" class="login" aria-labelledby="loginTitle">
+ <header class="login-head"><p class="kicker">HANDOFF BOARD</p><h1 id="loginTitle">交辦工作台</h1>
+ <p id="loginHint" role="status">用分機和你設定的密碼登入。不需要 ChatGPT 或 GitHub 帳號。</p></header>
+ <form id="loginForm">
+  <label for="loginExtension">分機</label><input id="loginExtension" name="username" autocomplete="username" inputmode="numeric" maxlength="8" required>
+  <label id="loginPassLabel" for="loginPass">密碼</label><div class="password-row">
+   <input id="loginPass" type="password" autocomplete="current-password" required maxlength="128">
+   <button id="togglePass" type="button" class="secondary" aria-pressed="false">顯示</button>
+  </div>
+  <div id="activateFields" hidden>
+   <label for="activateNewPass">新密碼</label><input id="activateNewPass" type="password" autocomplete="new-password" maxlength="128">
+   <p class="muted">可選 8 位數 PIN 或至少 12 字元的密碼。不要用公司密碼。</p>
+   <label for="activateConfirm">再輸入一次新密碼</label><input id="activateConfirm" type="password" autocomplete="new-password" maxlength="128">
+  </div>
+  <p id="loginError" class="error" role="alert"></p><button id="loginNext" class="primary submit" type="submit">登入</button>
+ </form>
+ <p class="muted">新帳號或忘記密碼，請向管理員索取一次性設定連結。</p>
+</section>
+
+<section id="workspace" hidden tabindex="-1">
+  <section class="hero" id="workHero"><div class="hero-copy"><p class="kicker" id="heroRole">管理員工作台</p><h1 id="heroTitle">交辦總覽</h1><p id="heroText">先看待驗收與逾期，再安排新工單。</p></div>
+    <div class="first" id="actions"><button class="action primary" id="text"><span aria-hidden="true">＋</span> 新增交辦</button><button class="action outline" id="camera"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3"/></svg>拍照交辦</button></div>
+  </section>
+  <nav class="tabs" aria-label="交辦功能"><button type="button" id="boardTab" aria-pressed="true">工作台</button><button type="button" id="openSchedules" aria-pressed="false">定期交辦</button></nav>
+  <aside id="noticeTicket" class="notice ticket-notice" role="status" hidden><span id="noticeTicketText"></span><button type="button" id="followNoticeTicket" class="primary">切到通知指定角色</button></aside>
+  <details id="pushPanel" class="push-panel" hidden>
+   <summary>安裝到手機主畫面</summary>
+   <p id="installHelp">可用手機瀏覽器選單將交辦通加到主畫面。iPhone 請從主畫面開啟後，再允許通知。</p>
+   <p id="pushState" class="muted" role="status">可安裝為網頁 App。這個獨立驗收版目前未開放手機推播。</p>
+   <div class="buttonrow"><button id="pwaInstall" type="button" class="secondary" hidden>安裝交辦通</button><button id="pushEnable" type="button" class="primary" hidden>接收此測試角色通知</button><button id="pushTest" type="button" class="secondary" hidden>發送測試通知</button><button id="pushDisable" type="button" class="link" hidden>取消此角色</button></div>
+  </details>
+  <section class="dashboard" id="normalBoard" aria-label="重點工單">
+    <div class="metrics" id="metrics" hidden role="group" aria-label="工單重點與快速篩選"></div>
+    <div class="board-controls" id="boardControls">
+      <div id="filters" class="board-scope" hidden><label for="managerStaff">查看視角</label><select id="managerStaff"></select><p>可看全部人員，或只看一位承辦人的工單及回報。</p></div>
+      <button type="button" id="personalReminderSettings" class="secondary" hidden>我的提醒設定</button>
+    </div>
+    <section id="myReminders" class="appointment-banner personal-reminders" aria-labelledby="myRemindersTitle" hidden><strong id="myRemindersTitle">我的預約提醒</strong><div id="myReminderItems" aria-live="polite"></div></section>
+    <div id="todayAppointments" class="appointment-banner" role="status" hidden></div>
+    <section id="reportBoard" class="queue report-board" aria-labelledby="reportTitle" hidden><div class="listhead"><div><h2 id="reportTitle">承辦人今日回報</h2><p>逐人看每張未結案工單。接單、系統和主管紀錄不算承辦回報。</p></div></div><div id="reportRows"></div></section>
+    <button id="recentDispatch" type="button" class="link" hidden></button>
+    <p id="assigneeHint" class="notice" hidden>目前沒有可派單的承辦人。</p>
+    <section class="queue" aria-labelledby="listTitle">
+      <div class="listhead"><div><h2 id="listTitle">工單清單</h2><p id="listMeta" aria-live="polite"></p><p id="listOrder">優先顯示逾期、今日到期，再列其他待辦。</p></div><div class="queue-head-actions"><button id="queueReset" class="link" type="button" hidden>回到分類</button><button id="historyShortcut" class="link" type="button" aria-controls="workHistory">歷史速查</button><button id="refresh" class="secondary refresh" type="button" aria-label="重新整理工單">重新整理</button></div></div>
+      <div class="queue-tools"><label class="sr-only" for="search">搜尋工單</label><input id="search" type="search" placeholder="搜尋工單、編號、姓氏或回報" maxlength="80"><div><label class="sr-only" for="categoryFilter">篩選工作分類</label><select id="categoryFilter"></select></div></div>
+      <div id="activeAdvanced" class="advanced-slot"></div>
+      <div id="statusFilters" class="status-filters" role="group" aria-label="依工單狀態篩選"></div>
+      <p id="sync" class="sync" role="status" hidden></p>
+      <div id="queueDrawers" class="queue-drawers" aria-label="待辦分類"></div>
+      <div id="queueResultsHome"><div id="queueResults" hidden><p id="queueReadout" class="drawer-readout" aria-live="polite"></p><div id="list"></div><button id="workMore" type="button" class="secondary" hidden>再看更多待辦</button></div></div>
+    </section>
+    <details id="workHistory" class="queue history-panel">
+      <summary><span><strong>歷史交辦</strong><small>已結案工單，與待辦分開</small></span></summary>
+      <div class="history-content">
+        <label class="sr-only" for="historyQuery">搜尋歷史交辦</label><input id="historyQuery" type="search" maxlength="80" placeholder="搜單號、標題、承辦或舊備註">
+        <div class="history-filters"><div><label for="historyRange">結案日期捷徑</label><select id="historyRange"><option value="all">不限日期</option><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></div>
+        <div><label for="historySort">排序</label><select id="historySort"><option value="recent">最近結案</option><option value="old">最早結案</option><option value="due">完成期限由近到遠</option><option value="number">工單編號由新到舊</option></select></div></div>
+        <div id="archiveAdvanced" class="advanced-slot"></div><p id="historyMeta" class="muted" role="status"></p><div id="historyList"></div>
+        <button id="historyMore" class="secondary" type="button" hidden>再看更多</button>
+      </div>
+    </details>
+  </section>
+  <section id="schedulePage" class="queue schedule-page" aria-labelledby="scheduleTitle" hidden>
+    <div class="listhead"><div><h1 id="scheduleTitle" tabindex="-1">定期交辦維護</h1><p>維護巡檢、保養、祭祀和續約的開單規則。台北時間。</p></div><button type="button" id="scheduleAdd" class="primary">新增排程</button></div>
+    <p class="read-only">驗收版會在工作台開啟或更新時檢查到期排程，也可手動檢查。尚未啟用無人登入時的背景開單或公司郵件。</p>
+    <div class="buttonrow schedule-tools"><div><label for="scheduleView">檢視方式</label><select id="scheduleView"><option value="category">依業務大項</option><option value="frequency">依執行頻率</option><option value="calendar">未來 30 天</option></select></div><button type="button" class="secondary" id="scheduleRun">立即檢查開單</button></div>
+    <p class="error" id="scheduleError" role="alert"></p><p id="scheduleStatus" role="status"></p><div id="scheduleList"></div>
+  </section>
+  <footer>交辦通驗收版 <span>僅限測試資料</span></footer>
+</section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="newDlg" aria-labelledby="newTitle"><div class="dialoghead"><div><p class="kicker">派單</p><h2 id="newTitle">新增交辦</h2></div><button type="button" class="close" data-close="newDlg" aria-label="關閉新增交辦">×</button></div>
+<form id="newForm">
+ <div class="sheet-body"><p class="muted form-intro">填寫說明、附照片，至少擇一。</p><label for="subject">交辦說明</label><input id="subject" maxlength="80" placeholder="例如：更換會議室損壞的椅子">
+ <div class="upload"><p id="photoState">尚未附照片</p><div class="buttonrow"><button type="button" class="secondary" id="takePhoto">開相機</button><button type="button" class="secondary" id="pickPhoto">從相簿選</button><button type="button" class="link" id="removePhoto" hidden>移除</button></div><input class="sr-only" id="fileCamera" type="file" tabindex="-1" aria-label="開相機選擇照片" accept="image/*" capture="environment"><input class="sr-only" id="file" type="file" tabindex="-1" aria-label="從相簿選擇照片" accept="image/*"><img id="preview" alt="待附照片預覽" hidden></div>
+ <label for="category">工作分類</label><select id="category" required></select>
+ <div class="split"><div><label for="assignee">承辦人</label><select id="assignee" required></select></div><div><label for="due">完成期限</label><input id="due" type="date" required></div></div>
+ <details id="newExtras"><summary>補充地點與詳細說明（選填）</summary><label for="locationField">地點</label><input id="locationField" maxlength="80"><label for="instruction">詳細說明</label><textarea id="instruction" maxlength="1000" rows="3"></textarea></details><label for="appointment">預約執行日期／時間（選填）</label><input id="appointment" type="datetime-local"></div>
+ <div class="sheet-foot"><p class="error" id="newError" role="alert"></p><button id="save" class="primary submit" type="submit">確認派單</button></div>
+</form></dialog>
+<dialog id="reminderDlg" aria-labelledby="reminderDialogTitle"><div class="dialoghead"><h2 id="reminderDialogTitle">我的提醒設定</h2><button type="button" id="reminderClose" class="close" aria-label="關閉提醒設定">×</button></div>
+<form id="reminderForm"><div class="sheet-body"><p class="muted" id="reminderHint">可同時設定多個時間。提醒目前顯示於交辦通，未發送到手機通知或 Email。</p><div id="reminderFormRows"></div><div class="buttonrow"><button type="button" id="reminderAdd" class="secondary">加一個提醒</button><button type="button" id="reminderInherit" class="link" hidden>恢復使用個人設定</button></div><p class="muted">清空後儲存，就是不提醒。</p></div><div class="sheet-foot"><p class="error" id="reminderError" role="alert"></p><button type="submit" id="reminderSave" class="primary submit">儲存提醒</button></div></form></dialog>
+<dialog id="scheduleDlg" aria-labelledby="scheduleFormTitle"><div class="dialoghead"><h2 id="scheduleFormTitle">新增定期交辦</h2><button id="scheduleClose" type="button" class="close" aria-label="關閉定期交辦">×</button></div>
+<form id="scheduleForm"><div class="sheet-body">
+  <label for="schedulePreset">套用範例（不會自動啟用）</label><select id="schedulePreset"><option value="">自行設定</option><option value="fire">消防巡檢</option><option value="meeting">會議室巡檢</option><option value="water">飲水機巡檢</option><option value="lock">磁力鎖巡檢</option><option value="service">設備保養</option><option value="ritual">週期祭祀</option><option value="contract">合約續約</option></select>
+  <label for="scheduleName">項目名稱</label><input id="scheduleName" maxlength="80" required>
+  <div class="split"><div><label for="scheduleCategory">工作分類</label><select id="scheduleCategory" required></select></div><div><label for="scheduleOwner">承辦人</label><select id="scheduleOwner" required></select></div></div>
+  <div class="split"><div><label for="scheduleKind">執行頻率</label><select id="scheduleKind" required></select></div><div><label for="scheduleMode">週期基準</label><select id="scheduleMode"><option value="fixed">固定週期</option><option value="completion">完工後重新起算</option></select></div></div>
+  <label id="leapRow" hidden><input id="scheduleLeap" type="checkbox"> 閏月也執行農曆初二、十六</label>
+  <div class="split"><div><label for="scheduleAnchor">首次預約日／農曆起算日</label><input id="scheduleAnchor" type="date" required></div><div><label for="scheduleAppointment">預約執行時間</label><input id="scheduleAppointment" type="time" required value="09:00"></div></div>
+  <div class="split"><div><label for="scheduleLead">開立：預約前幾天</label><input id="scheduleLead" type="number" min="0" max="90" required value="0"></div><div><label for="scheduleOpenAt">開立時間</label><input id="scheduleOpenAt" type="time" required value="08:00"></div></div>
+  <div class="split"><div><label for="scheduleGrace">期限：預約後幾天</label><input id="scheduleGrace" type="number" min="0" max="90" required value="0"></div><div><label for="scheduleDueAt">完成期限時間</label><input id="scheduleDueAt" type="time" required value="17:00"></div></div>
+  <p id="schedulePreview" class="read-only" role="status"></p>
+  <label for="scheduleChecklist">作業重點／保養內容（選填）</label><textarea id="scheduleChecklist" maxlength="500"></textarea>
+  <div class="split"><div><label for="scheduleCheckId">原檢查表編號（選填）</label><input id="scheduleCheckId" maxlength="80"></div><div><label for="scheduleCheckUrl">原檢查表 HTTPS 連結（選填）</label><input id="scheduleCheckUrl" type="url" maxlength="500"></div></div>
+  <p class="muted">保留原表單資料；開啟連結不等於完工，仍須回報及驗收。請勿在這個驗收版填公司內部連結。</p>
+  </div><div class="sheet-foot"><p class="error" id="scheduleFormError" role="alert"></p><button class="primary submit" id="scheduleSave" type="submit">儲存排程</button></div></form></dialog>
+<dialog class="ticket-detail" id="detail" aria-labelledby="taskTitle"><div class="dialoghead"><div><p id="taskRef" class="kicker">工單詳情</p><h2 id="taskTitle">工單詳情</h2></div><button type="button" class="close" data-close="detail" aria-label="關閉工單詳情">×</button></div><div class="sheet-body" id="detailBody"></div></dialog>
+<dialog id="accountDlg" aria-labelledby="accountTitle"><div class="dialoghead"><h2 id="accountTitle">帳號設定</h2><button type="button" class="close" data-close="accountDlg" aria-label="關閉帳號設定">×</button></div><div class="sheet-body"><p id="who" class="muted"></p>
+<form id="pwForm"><label for="currentPass">目前密碼</label><input id="currentPass" type="password" autocomplete="current-password" required><label for="newPass">新密碼</label><input id="newPass" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><small>請勿使用公司密碼或分機；密碼規則以驗收站提示為準。</small><p id="pwError" class="error" role="alert"></p><button type="submit" class="primary submit">儲存新密碼</button></form><section class="appearance-setting"><h3>工作台外觀</h3><div class="split"><div><label for="boardTheme">色調</label><select id="boardTheme"><option value="mist">霧藍（預設）</option><option value="paper">暖灰白</option><option value="sage">柔綠</option></select></div><div><label for="historyDisplay">歷史交辦</label><select id="historyDisplay"><option value="collapsed">預設收合</option><option value="expanded">預設展開</option><option value="hidden">不顯示，仍可速查</option></select></div></div><p class="muted">外觀和歷史顯示方式記在這台裝置。</p></section><div class="account-actions"><button type="button" id="manage" class="secondary" hidden>管理同仁帳號</button><button type="button" id="logout" class="link">登出</button></div></div></dialog>
+<dialog id="manageDlg" aria-labelledby="manageTitle"><div class="dialoghead"><h2 id="manageTitle">同仁帳號</h2><button type="button" class="close" data-close="manageDlg" aria-label="關閉同仁帳號">×</button></div><div class="sheet-body"><p class="muted">重置後，舊密碼和登入會失效。只把新的一次性連結私下交給本人。</p><div id="accountList"></div><p id="oneTime" role="status"></p><button type="button" class="secondary" id="copyInvite" hidden>複製啟用連結</button></div></dialog>
+</body></html>

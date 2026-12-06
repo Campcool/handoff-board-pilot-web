@@ -1,0 +1,94 @@
+'use strict';
+const fragment=new URLSearchParams(location.hash.slice(1));
+let activation=fragment.get('activate')||'';
+const extensionHint=fragment.get('extension')||'';
+if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+let busy=false,lastInvite='';
+const pass=$('loginPass'),ext=$('loginExtension');
+function clearDispatchReceipt(){
+ $('recentDispatch').hidden=true;$('recentDispatch').textContent='';$('recentDispatch').onclick=null;$('toast').textContent='';
+}
+function entry(){
+ clearDispatchReceipt();
+ $('loginPanel').hidden=false;$('workspace').hidden=true;$('accountMenu').hidden=true;
+ $('loginError').textContent='';$('loginForm').reset();
+ const first=!!activation;
+ $('loginTitle').textContent=first?'設定自己的密碼':'交辦工作台';
+ $('loginHint').textContent=first?'請輸入分機作初始密碼，再設定自己的新密碼。':'用分機和已設定的密碼登入，不需要 ChatGPT 或 GitHub 帳號。';
+ $('activateFields').hidden=!first;$('activateNewPass').required=first;$('activateConfirm').required=first;
+ $('loginPassLabel').textContent=first?'初始密碼（分機）':'密碼';
+ $('loginNext').textContent=first?'設定並登入':'登入';
+ if(first&&/^\d{4,8}$/.test(extensionHint))ext.value=extensionHint;
+}
+async function openBoard(u){
+ clearDispatchReceipt();nextScheduleSync=0;
+ const r=await fetchBoard(true,u.role);
+ user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':'staff';
+ showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
+ $('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
+ $('manage').hidden=u.role!=='admin';document.querySelector('.tabs').hidden=u.role!=='admin';
+ resetHistoryView();resetPersonalReminders();if(u.role==='staff')loadPersonalReminders(true);
+ render();afterFlowBoard(u);$('workspace').focus({preventScroll:true});
+}
+function removeBoard(){
+ clearDispatchReceipt();
+ tasks=[];staff=[];current='';clearPhoto();user=null;resetWorkSearch();resetHistoryView();resetPersonalReminders();clearFilters();$('list').replaceChildren();$('detailBody').replaceChildren();
+ for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close();
+}
+async function expireSession(){setFlowToken('');removeBoard();entry();$('loginError').textContent='登入已到期，請重新登入。';}
+$('togglePass').onclick=()=>{
+ pass.type=pass.type==='password'?'text':'password';
+ $('togglePass').textContent=pass.type==='password'?'顯示':'隱藏';$('togglePass').setAttribute('aria-pressed',String(pass.type==='text'));
+};
+$('loginForm').onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ const extension=ext.value.trim(),password=$('activateNewPass').value;
+ const report=t=>{$('loginError').textContent=t;};
+ if(!/^\d{4,8}$/.test(extension)){report('請輸入完整分機。');ext.focus();return;}
+ if(activation&&password!==$('activateConfirm').value){report('兩次輸入的新密碼不一致。');return;}
+ busy=true;$('loginNext').disabled=true;report('');
+ try{
+  const r=activation?await api('activate',{extension,initialPassword:pass.value,password,token:activation}):await api('login',{extension,password:pass.value});
+  setFlowToken(r.token);activation='';pass.value='';$('activateNewPass').value='';$('activateConfirm').value='';
+  await openBoard(r.user);
+ }catch(e){report(e.message);}
+ finally{busy=false;$('loginNext').disabled=false;}
+};
+$('accountMenu').onclick=()=>{
+ if(!user)return;
+ $('who').textContent=user.surname+'｜'+({admin:'管理員',lead:'派單主管',staff:'承辦人',manager:'唯讀主管'}[user.role]||'使用者');
+ $('pwForm').reset();$('pwError').textContent='';$('accountDlg').showModal();
+};
+$('pwForm').onsubmit=async e=>{
+ e.preventDefault();if(busy)return;busy=true;
+ const b=e.submitter;b.disabled=true;$('pwError').textContent='';
+ try{const r=await api('password',{current:$('currentPass').value,password:$('newPass').value});setFlowToken(r.token);$('accountDlg').close();e.target.reset();toast('密碼已更新，其他裝置已登出。');}
+ catch(e){$('pwError').textContent=e.message;}
+ finally{busy=false;b.disabled=false;}
+};
+$('logout').onclick=async()=>{
+ if(busy)return;busy=true;$('logout').disabled=true;
+ try{await api('logout',{});}catch{}
+ finally{setFlowToken('');removeBoard();entry();busy=false;$('logout').disabled=false;ext.focus();}
+};
+async function listAccounts(){
+ const r=await api('accounts');
+ $('accountList').innerHTML=r.users.map(u=>'<div class="account-row"><div><strong>'+esc(u.label)+'</strong><small>'+(u.role==='manager'?'主管唯讀':'承辦同仁')+' · '+(u.ready?'已啟用':'待啟用')+'</small></div><button type="button" class="secondary" data-reset-user="'+esc(u.id)+'">'+(u.ready?'重置':'產生啟用連結')+'</button></div>').join('')||'<p class="muted">尚無其他帳號。</p>';
+}
+$('manage').onclick=async()=>{
+ const b=$('manage');b.disabled=true;
+ try{await listAccounts();$('accountDlg').close();$('oneTime').textContent='';$('copyInvite').hidden=true;lastInvite='';$('manageDlg').showModal();}
+ catch(e){toast(e.message);}finally{b.disabled=false;}
+};
+$('accountList').onclick=async e=>{
+ const b=e.target.closest('[data-reset-user]');if(!b||busy||!confirm('要重新產生一次性設定連結？這會讓舊密碼和既有登入失效。'))return;
+ busy=true;b.disabled=true;lastInvite='';$('copyInvite').hidden=true;$('oneTime').textContent='';
+ try{const r=await api('reset',{id:b.dataset.resetUser});lastInvite=r.url;$('oneTime').textContent='請私下交給本人：'+r.url;$('oneTime').className='code-box';$('copyInvite').hidden=false;await listAccounts();$('copyInvite').focus();}
+ catch(e){$('oneTime').textContent=e.message;}finally{busy=false;b.disabled=false;}
+};
+$('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText(lastInvite);toast('已複製設定連結。');}catch{toast('可長按上方連結選取。');}};
+$('manageDlg').addEventListener('close',()=>{$('oneTime').textContent='';lastInvite='';$('copyInvite').hidden=true;});
+entry();
+if(flowToken&&!activation)void api('state').then(r=>r.user?openBoard(r.user):setFlowToken('')).catch(async e=>{if(e.status===401)await expireSession();else $('loginError').textContent=e.message;});
+setInterval(()=>{if(!busy&&!document.hidden)refreshBoard();},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refreshBoard();});
