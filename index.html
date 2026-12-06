@@ -3,19 +3,19 @@
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://handoff-pilot-api.charmingchen.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102849">
-<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=5">
-<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=5" defer></script><script src="detail.js?v=5" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js?v=5" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js" defer></script><script src="accounts.js?v=5" defer></script>
+<title>SGUT Flow</title><link rel="stylesheet" href="style.css?v=6">
+<script src="recurrence.js" defer></script><script src="categories.js?v=5" defer></script><script src="queue.js?v=5" defer></script><script src="deploy-config.js" defer></script><script src="app.js?v=5" defer></script><script src="detail.js?v=5" defer></script><script src="filter-panel.js" defer></script><script src="history.js" defer></script><script src="schedules.js?v=5" defer></script><script src="personal-reminders.js?v=5" defer></script><script src="pwa.js?v=6" defer></script><script src="accounts.js?v=5" defer></script>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="flow-192.png"><meta name="theme-color" content="#102849">
 </head>
 <body>
 <a class="skip" href="#workspace">跳到工作台</a>
 <header class="mast" id="workMast" hidden><div class="frame mast-inner">
-  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 16h7l4-8h3M5 8h5m5 8h4"/></svg></span><div><strong>交辦通</strong><span>工作台</span></div></div>
+  <div class="brand"><button type="button" id="workLogoInstall" class="brand-mark logo-install" aria-label="SGUT：安裝到手機主畫面" aria-haspopup="dialog" aria-controls="installDlg" title="安裝到手機主畫面"><img src="sgut-wordmark.png" width="345" height="65" alt="SGUT"></button></div>
   <div class="mast-right"><span class="preview-tag" aria-label="版本 v26.1206">v26.1206</span><button id="accountMenu" class="account-toggle" hidden>帳號設定</button></div>
 </div></header>
 <main class="frame">
 <section id="loginPanel" class="login" aria-labelledby="loginTitle">
- <header class="login-head"><span class="flow-login-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h7l4-10h7M7 11h5m8 10h5"/></svg></span><h1 id="loginTitle">SGUT Flow</h1>
+ <header class="login-head"><button type="button" id="loginLogoInstall" class="flow-login-mark logo-install" aria-label="SGUT：安裝到手機主畫面" aria-haspopup="dialog" aria-controls="installDlg" title="安裝到手機主畫面"><img src="sgut-wordmark.png" width="345" height="65" alt="SGUT"></button><h1 id="loginTitle">SGUT Flow</h1>
  <p id="loginHint" role="status" hidden></p></header>
  <form id="loginForm">
   <label id="loginPassLabel" for="loginPass">密碼</label><div class="password-row">
@@ -38,12 +38,6 @@
   </section>
   <nav class="tabs" aria-label="交辦功能"><button type="button" id="boardTab" aria-pressed="true">工作台</button><button type="button" id="openSchedules" aria-pressed="false">定期交辦</button></nav>
   <aside id="noticeTicket" class="notice ticket-notice" role="status" hidden><span id="noticeTicketText"></span><button type="button" id="followNoticeTicket" class="primary">切到通知指定角色</button></aside>
-  <details id="pushPanel" class="push-panel" hidden>
-   <summary>安裝到手機主畫面</summary>
-   <p id="installHelp">可用手機瀏覽器選單將交辦通加到主畫面。iPhone 請從主畫面開啟後，再允許通知。</p>
-   <p id="pushState" class="muted" role="status">可安裝為網頁 App。這個獨立驗收版目前未開放手機推播。</p>
-   <div class="buttonrow"><button id="pwaInstall" type="button" class="secondary" hidden>安裝交辦通</button><button id="pushEnable" type="button" class="primary" hidden>接收此測試角色通知</button><button id="pushTest" type="button" class="secondary" hidden>發送測試通知</button><button id="pushDisable" type="button" class="link" hidden>取消此角色</button></div>
-  </details>
   <section class="dashboard" id="normalBoard" aria-label="重點工單">
     <div class="metrics" id="metrics" hidden role="group" aria-label="工單重點與快速篩選"></div>
     <div class="board-controls" id="boardControls">
@@ -85,6 +79,16 @@
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog id="installDlg" aria-labelledby="installTitle">
+ <div class="dialoghead"><h2 id="installTitle">安裝到手機主畫面</h2><form method="dialog"><button type="submit" class="close" aria-label="關閉安裝說明">×</button></form></div>
+ <div class="sheet-body"><p id="installState" role="status" hidden></p>
+  <div id="installSteps"><p><strong>Android</strong>：用 Chrome 開啟，點右上角「⋮」→「加入主畫面」或「安裝應用程式」。</p>
+   <p><strong>iPhone</strong>：用 Safari 開啟，點「分享」→「加入主畫面」。</p>
+   <p class="muted">如果是在聊天 App 裡開啟，請先改用 Chrome 或 Safari。加入主畫面不會開啟推播。</p>
+   <button id="pwaInstall" type="button" class="primary submit" hidden>安裝 SGUT Flow</button>
+  </div>
+ </div>
+</dialog>
 <dialog id="newDlg" aria-labelledby="newTitle"><div class="dialoghead"><div><p class="kicker">派單</p><h2 id="newTitle">新增交辦</h2></div><button type="button" class="close" data-close="newDlg" aria-label="關閉新增交辦">×</button></div>
 <form id="newForm">
  <div class="sheet-body"><p class="muted form-intro">填寫說明、附照片，至少擇一。</p><label for="subject">交辦說明</label><input id="subject" maxlength="80" placeholder="例如：更換會議室損壞的椅子">
