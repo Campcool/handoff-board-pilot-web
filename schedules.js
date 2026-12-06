@@ -43,7 +43,7 @@ async function loadDailyPage(row){
   if(!r.rows.length&&row.offset){row.offset=0;return loadDailyPage(row);}
   const focus=pane.contains(document.activeElement)?document.activeElement.dataset.key:null;
   const buttons=r.rows.map(t=>{
-   const text=key==='appointments'?t.appointment.slice(11)+' · '+t.owner:t.reported?'已回報':'待追';
+   const text=key==='appointments'?t.appointment.slice(11)+' · '+t.owner:t.status==='new'?'待接單':t.status==='review'?'待驗收':t.reported?'已回報':'待回報';
    const button=dailyButton(t.id+' · '+t.title+' · '+text,()=>openDailyTicket(t.id));button.dataset.key=t.id;return button;
   });
   function page(label,delta){const btn=dailyButton(label,()=>{row.offset+=delta;loadDailyPage(row);});btn.dataset.key=label;buttons.push(btn);}
@@ -75,6 +75,27 @@ async function refreshCommandPriority(identity,scope,revision,today){
   $('commandPriority').hidden=false;
  }catch{if(user===identity&&dailyRevision===revision)clearCommandPriority();}
 }
+function reportWorkload(group){
+ const count=v=>Math.max(0,Math.trunc(Number(v)||0));
+ const working=count(group.working),known=group.workingReplied!=null||working===0;
+ const replied=known?Math.min(working,count(group.workingReplied)):null;
+ return {replied,waiting:known?working-replied:null,unaccepted:count(group.new),review:count(group.review)};
+}
+function renderReportSummary(summary,person,group){
+ const {replied,waiting,unaccepted,review}=reportWorkload(group);
+ const el=(tag,className,text)=>{const node=document.createElement(tag);node.className=className;if(text!=null)node.textContent=text;return node;};
+ const header=el('span','report-person-head'),name=el('strong','report-name',person.label);
+ header.append(name);
+ if(review)header.append(el('span','report-review','另有待驗收 '+review+' 件'));
+ const metrics=el('span','report-person-metrics');
+ for(const [key,label,value] of [['replied','已回報',replied],['waiting','待回報',waiting],['unaccepted','待接單',unaccepted]]){
+  const metric=el('span','report-person-metric');metric.dataset.kind=key;
+  metric.dataset.hasCount=String(value>0);
+  metric.append(el('strong','report-person-value',value===null?'—':String(value)),el('span','report-person-label',label));
+  metrics.append(metric);
+ }
+ summary.replaceChildren(header,metrics);
+}
 async function renderReport(today){
  if(!user)return;
  const params=dailyParams(),scope=params.toString(),key=[scope,today,listRevision].join('|');
@@ -98,10 +119,8 @@ async function renderReport(today){
    for(const child of Array.from(people.children))if(!visible.some(s=>s.id===child.dataset.group))child.remove();
    if(!people.children.length)people.replaceChildren();
    for(const person of visible){
-    const group=groups.find(g=>g.ownerId===person.id)||{total:0,replied:0},row=dailyPerson(people,person.id);
-    const summary=row.firstElementChild,needs=Math.max(0,group.total-group.replied);
-    const part=(className,label)=>{const span=document.createElement('span');span.className=className;span.textContent=label;return span;};
-    summary.replaceChildren(part('report-name',person.label),part('report-count','已回報 '+group.replied+'／'+group.total),...(needs?[part('report-follow','待追 '+needs)]:[]));
+    const group=groups.find(g=>g.ownerId===person.id)||{},row=dailyPerson(people,person.id);
+    renderReportSummary(row.firstElementChild,person,group);
     if(row.open)loadDailyPage(row);
    }
   }
