@@ -1,0 +1,19 @@
+.device-panel{margin:.65rem 0 1rem;padding:.75rem;border:1px solid var(--line);border-radius:13px}
+.device-panel summary{cursor:pointer;font-weight:750;min-height:36px;align-content:center}
+.device-panel summary span{color:var(--sub);font-weight:650}
+.device-panel > p,.device-check > p{font-size:.875rem;line-height:1.5;color:var(--sub)}
+.device-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.65rem 0}
+.device-actions .primary,.device-actions .secondary{min-height:44px;font-size:.9rem}
+.device-actions .link{margin-inline-start:auto;font-size:.875rem}
+.device-panel #deviceStatus{margin:.55rem 0 0;padding:.5rem .65rem;border-radius:8px;border-inline-start:3px solid var(--blue);color:var(--ink);background:var(--pale);overflow-wrap:anywhere}
+.device-panel #deviceStatus:empty{display:none}
+.device-panel #deviceStatus[data-mode="warning"]{border-inline-start-color:var(--danger)}
+.device-panel #deviceStatus[data-mode="success"]{border-inline-start-color:#279461}
+.device-panel #testNoticeHelp{margin:0 0 .35rem}
+.device-check{border-top:1px solid var(--line);margin-top:.65rem;padding-top:.3rem}
+.device-check ul{list-style:none;margin:.45rem 0 .65rem;padding:0;display:grid;gap:.38rem}
+.device-check li{display:grid;grid-template-columns:1.25rem 1fr;font-size:.875rem;color:var(--ink);gap:.2rem;overflow-wrap:anywhere}
+.device-check li span{font-weight:850;color:var(--sub)}
+.device-check li[data-result="fix"] span{color:var(--danger)}
+.device-check li[data-result="pass"] span{color:var(--blue)}
+.device-check button{margin-bottom:.5rem}
