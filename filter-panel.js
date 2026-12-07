@@ -22,6 +22,20 @@ function updateArchivePickCounts(){
   picker.querySelector('[data-picked]').textContent=n?'已選 '+n+' '+unit:'不限';
  }
 }
+function archiveAppliedSummary(form,{id,action,from,to,dateBy}){
+ const parts=[id,filterActions[action]].filter(Boolean);
+ for(const [name,unit] of [['archiveCategory','類'],['archiveHandler','人']]){
+  const checked=form.querySelectorAll('input[name="'+name+'"]:checked');
+  if(checked.length===1)parts.push(checked[0].parentElement.textContent.trim());
+  if(checked.length>1)parts.push((unit==='類'?'分類 ':'處理人 ')+checked.length+' '+unit);
+ }
+ if(from||to){
+  const time=value=>value.replace('T',' ');
+  const range=from&&to?(from===to?time(from):time(from)+' 至 '+time(to)):from?time(from)+' 起':time(to)+' 止';
+  parts.push(filterBasis[dateBy]+' '+range);
+ }
+ return parts.join(' · ');
+}
 function filterMarkup(scope){
  const opt=(k,v)=>'<option value="'+esc(k)+'">'+esc(v)+'</option>';
  const sel=(label,key,options)=>'<div><label for="'+eId(scope,key)+'">'+label+'</label><select id="'+eId(scope,key)+'">'+options+'</select></div>';
@@ -56,16 +70,17 @@ for(const [scope,id] of [['active','activeAdvanced'],['archive','archiveAdvanced
   const n=[id,action,from||to,category.length,handler.length].filter(Boolean).length;
   filterNode(scope,'filters').dataset.applied=String(n>0);
   if(scope==='archive'&&(from||to))$('historyRange').value='all';
-  filterNode(scope,'summary').textContent=n?' · '+n+' 項已套用':'';
+  filterNode(scope,'summary').textContent=scope==='archive'?archiveAppliedSummary(filterNode(scope,'form'),filterData[scope]):n?' · '+n+' 項已套用':'';
   filterNode(scope,'filters').open=false;filterNode(scope,'filters').querySelector('summary').focus({preventScroll:true});
   if(scope==='active'){leaveDrawerForSearch();kickWorkSearch();}else loadHistory();
  };
- filterNode(scope,'clear').onclick=()=>{resetFilterForm(scope);if(scope==='active')kickWorkSearch();else{$('historyRange').value='all';loadHistory();}};
+ filterNode(scope,'clear').onclick=()=>{resetFilterForm(scope);filterNode(scope,'filters').querySelector('summary').focus();if(scope==='active')kickWorkSearch();else{$('historyRange').value='all';loadHistory();}};
  if(scope==='archive')filterNode(scope,'form').addEventListener('change',updateArchivePickCounts);
 }
 function resetFilterForm(scope){
  filterData[scope]={};
- filterNode(scope,'form').reset();filterNode(scope,'basis').value=scope==='archive'?'closed':'appointment';
+ filterNode(scope,'form').reset();if(scope==='archive')updateArchivePickCounts();
+ filterNode(scope,'basis').value=scope==='archive'?'closed':'appointment';
  filterNode(scope,'filters').dataset.applied='false';filterNode(scope,'summary').textContent='';filterNode(scope,'error').textContent='';filterNode(scope,'filters').open=false;
 }
 function addAdvancedParams(params,scope){

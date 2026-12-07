@@ -199,18 +199,19 @@ function detail(){
  const controls=(primary.length||specialControl)?'<div class="ticket-control">'+(primary.length?'<div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>':'')+specialControl+'</div>':'';
  const overview=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+
   '<section class="detail-latest" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">最新進度</h3>'+
-  (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+job+checkpointSection(t)+
+  (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+
   (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':user?.teamReview&&live&&role==='staff'&&!staffUser&&!collab&&!next&&!primary.length&&t.status!=='review'?'<p class="ticket-view-only">這張工單未指派給你，可查看目前進度。'+(!policy?.direct?'送驗收後可補充資料。':'')+'</p>':'')+(policy&&!policy.direct&&t.status==='review'&&!verify?'<p class="ticket-view-only">'+(staffUser?'已送驗收，不能自行結案。':t.reviewAccess.direct?'此視角無驗收權。':'這張工單需由主管或指定驗收人確認。')+'</p>':'')+
   (supplement?'<p class="ticket-supplement-reason"><strong>待補件</strong><br>'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
-  pending+(next?'<div class="ticket-next" aria-label="建議的下一步">'+next+stateStrip+'</div>':'')+
-  controls;
+  job+original+pending+(next?'<div class="ticket-next" aria-label="建議的下一步">'+next+stateStrip+'</div>':'')+
+  controls+checkpointSection(t);
  const editorSummary='<div class="ticket-context"><span><b>主責</b> '+esc(t.owner||'未指定')+'</span><span><b>期限</b> '+esc(dueText)+'</span></div>';
  $('detailBody').innerHTML=(editor?editorSummary+editor:overview)+
   '<p class="error ticket-error" id="detailError" role="alert"></p>'+
   '<section id="detailRecovery" class="detail-recovery" aria-label="核對工單最新版" hidden><p id="detailRecoveryText" role="status"></p>'+
   '<div class="buttonrow"><button type="button" class="secondary" data-recover="check">核對最新狀態</button>'+
   '<button type="button" class="outline" id="rebaseTicket" data-recover="apply" hidden>保留內容，改用最新版本</button></div></section>'+
-  (editor?'':'<div class="detail-folds">'+extra+original+prior+source+'</div>');
+  (editor?'':'<div class="detail-folds">'+extra+prior+source+'</div>');
+ queueMicrotask(checkCheckpointClock);
  const specialMenu=$('detailBody').querySelector('.ticket-special');
  specialMenu?.addEventListener('toggle',()=>{
   if(!specialMenu.open||!specialMenu.isConnected)return;
