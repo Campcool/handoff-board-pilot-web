@@ -3,6 +3,10 @@ const fragment=new URLSearchParams(location.hash.slice(1));
 let activation=fragment.get('activate')||'';
 const extensionHint=fragment.get('extension')||'';
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+// Pasting the original link into the open login tab can be a fragment-only navigation.
+window.addEventListener('hashchange',()=>{
+ if(!$('loginPanel').hidden&&new URLSearchParams(location.hash.slice(1)).has('activate'))location.reload();
+});
 let busy=false,lastInvite='';
 const pass=$('loginPass');
 function clearDispatchReceipt(){
@@ -13,7 +17,7 @@ function entry(){
  $('sessionPanel').hidden=true;$('workMast').hidden=true;$('loginPanel').hidden=false;$('workspace').hidden=true;$('accountMenu').hidden=true;
  $('loginError').textContent='';$('loginForm').reset();
  const first=!!activation;
- $('loginHint').hidden=!first;$('loginHint').textContent=first?'首次啟用：請輸入分機作初始密碼，再設定自己的新密碼。':'';
+ $('loginHint').hidden=!first;
  pass.type='password';$('togglePass').textContent='顯示';$('togglePass').setAttribute('aria-pressed','false');
  pass.autocomplete=first?'one-time-code':'current-password';pass.inputMode=first?'numeric':'text';
  $('activateFields').hidden=!first;$('activateNewPass').required=first;$('activateConfirm').required=first;
@@ -49,7 +53,7 @@ $('loginForm').onsubmit=async e=>{
  e.preventDefault();if(busy)return;
  const extension=extensionHint,password=$('activateNewPass').value;
  const report=t=>{$('loginError').textContent=t;};
- if(activation&&!/^\d{3,8}$/.test(extension)){report('啟用連結不完整，請向管理員索取新連結。');return;}
+ if(activation&&!/^\d{3,8}$/.test(extension)){report('連結不完整。請回到原訊息複製完整連結，再用 Chrome 或 Safari 開啟。');return;}
  if(activation&&password!==$('activateConfirm').value){report('兩次輸入的新密碼不一致。');return;}
  busy=true;$('loginNext').disabled=true;report('');
  try{
@@ -89,7 +93,13 @@ $('manage').onclick=async()=>{
 $('accountList').onclick=async e=>{
  const b=e.target.closest('[data-reset-user]');if(!b||busy||!confirm('要重新產生一次性設定連結？這會讓舊密碼和既有登入失效。'))return;
  busy=true;b.disabled=true;lastInvite='';$('copyInvite').hidden=true;$('oneTime').textContent='';
- try{const r=await api('reset',{id:b.dataset.resetUser});lastInvite=r.url;$('oneTime').textContent='請私下交給本人：'+r.url;$('oneTime').className='code-box';$('copyInvite').hidden=false;await listAccounts();$('copyInvite').focus();}
+ const requestedAt=Date.now();
+ try{const r=await api('reset',{id:b.dataset.resetUser});lastInvite=r.url;
+  const minutes=r.expiresInMinutes;
+  const expiry=Number.isFinite(minutes)&&minutes>0
+   ?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(requestedAt+minutes*60000)
+   :'';
+  $('oneTime').textContent=(expiry?'預估台北時間 '+expiry+' 到期。':'')+'一次有效，請私下交給本人：'+r.url;$('oneTime').className='code-box';$('copyInvite').hidden=false;await listAccounts();$('copyInvite').focus();}
  catch(e){$('oneTime').textContent=e.message;}finally{busy=false;b.disabled=false;}
 };
 $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText(lastInvite);toast('已複製設定連結。');}catch{toast('可長按上方連結選取。');}};

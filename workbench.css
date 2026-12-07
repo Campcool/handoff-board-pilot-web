@@ -96,3 +96,11 @@
 .dispatch-review-choice label strong{font-size:.92rem;color:#173651}
 .dispatch-review-choice label small{font-size:.78rem;line-height:1.45;color:var(--sub);margin-top:.16rem}
 .dispatch-review-choice:has(input:checked){border-color:#7caf9a;background:#edf7f2}
+
+.work-deck #archive-filters[data-applied="true"]>summary {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:.25rem;
+}
+.work-deck #archive-filters[data-applied="true"]>summary:after {grid-area:1/2;}
+.work-deck #archive-summary:not(:empty) {
+ grid-column:1/-1;font-size:.86rem;line-height:1.5;font-weight:500;
+}

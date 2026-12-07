@@ -18,3 +18,5 @@
 #checkpointError:empty{display:none}
 .checkpoint-action{margin-top:8px}
 .checkpoint-action>button{min-height:42px}
+.checkpoint-history-day{margin-top:8px;padding:6px 8px;border-inline-start:2px solid var(--line,currentColor)}
+.checkpoint-missed{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-inline-start:3px solid #df8a30;background:color-mix(in srgb,#df8a30 15%,transparent)}
