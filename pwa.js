@@ -71,7 +71,7 @@ async function refreshFlowPush(){
   renderChecks({ready:!!reg?.active,bound,state:status?.testState||'none'});
   if(bound)saveDeviceOwner(identity.id);
   const upgrade=config.business===true&&bound&&status?.business!==true;
-  $('deviceScope').textContent=config.business===true?'自願開啟後，會接收與本人有關的派單、改派或待驗收通知。預約背景提醒還未開放。':'目前只提供本人主動發送的測試通知。';
+  $('deviceScope').textContent=config.business===true?(config.appointment===true?'已開啟工單與預約推播。預約採背景排程試行，可能延遲。':'自願開啟後，會接收與本人有關的派單、改派或待驗收通知。預約背景提醒還未開放。'):'目前只提供本人主動發送的測試通知。';
   $('enableNotice').textContent=upgrade?'啟用工單通知':'開啟推播';
   $('enableNotice').disabled=deviceBusy||!supported||(bound&&!upgrade);
   $('testNotice').disabled=deviceBusy||!bound;$('disableNotice').disabled=deviceBusy||!sub;

@@ -1,0 +1,23 @@
+name: Appointment reminder clock
+on:
+  schedule:
+    - cron: '2-57/5 * * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: sgut-appointment-clock
+  cancel-in-progress: false
+jobs:
+  tick:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger authenticated appointment scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(curl --fail --silent --show-error --max-time 12 -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sgut-flow-appointment-clock-v1" | jq -er '.value')"
+          echo "::add-mask::$token"
+          curl --fail --silent --show-error --max-time 45 --request POST -H "Authorization: Bearer $token" https://handoff-pilot-api.charmingchen.chatgpt.site/api/internal/appointment-clock
