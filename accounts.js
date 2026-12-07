@@ -34,11 +34,12 @@ async function openBoard(u, progress){
  render();progress?.(100);afterFlowBoard(u);$('workspace').focus({preventScroll:true});
 }
 function removeBoard(){
+ clearDeviceBadge();
  clearDispatchReceipt();resetCalendar();
  tasks=[];staff=[];current='';clearPhoto();user=null;resetWorkSearch();resetHistoryView();resetPersonalReminders();clearFilters();$('list').replaceChildren();$('detailBody').replaceChildren();
  for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close();
 }
-async function expireSession(){setFlowToken('');removeBoard();entry();$('loginError').textContent='登入已到期，請重新登入。';}
+async function expireSession(){await cancelDeviceSubscription().catch(()=>{});setFlowToken('');removeBoard();entry();$('loginError').textContent='登入已到期，請重新登入。';}
 $('togglePass').onclick=()=>{
  pass.type=pass.type==='password'?'text':'password';
  $('togglePass').textContent=pass.type==='password'?'顯示':'隱藏';$('togglePass').setAttribute('aria-pressed',String(pass.type==='text'));
@@ -71,6 +72,7 @@ $('pwForm').onsubmit=async e=>{
 };
 $('logout').onclick=async()=>{
  if(busy)return;busy=true;$('logout').disabled=true;
+ try{await cancelDeviceSubscription();}catch{}
  try{await api('logout',{});}catch{}
  finally{setFlowToken('');removeBoard();entry();busy=false;$('logout').disabled=false;pass.focus();}
 };

@@ -114,6 +114,7 @@ const photoUrl=t=>'tickets/'+encodeURIComponent(t.id)+'/photo';
 const badge=(key,label=labels[key])=>'<span class="pill '+esc(key)+'">'+esc(label)+'</span>';
 const action=(key,label,style='secondary')=>'<button type="button" data-step="'+esc(key)+'" class="'+style+'">'+esc(label)+'</button>';
 function setBoardData(r){
+ if(user)void refreshFlowPush();
  listRevision++;tasks=r.tickets;if(r.staff){staff=r.staff;setStaff();}
  if(user&&usesWorkSearch())kickWorkSearch(120);
  if(user&&!$('calendarPage').hidden)refreshCalendarWhenVisible();
