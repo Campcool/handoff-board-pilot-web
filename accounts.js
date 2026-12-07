@@ -26,6 +26,7 @@ async function openBoard(u, progress){
   ['admin','lead'].includes(u.role)?api('assignment-defaults').catch(()=>null):null]);
  progress?.(67);
  assignmentDefaults=defaults?.rows||{};assignmentDefaultsAvailable=!(['admin','lead'].includes(u.role))||!!defaults?.rows;
+ await clearPriorDeviceOwner(u.id);
  user=u;role=u.role==='admin'?'dispatch':u.role==='lead'?'lead':u.role==='manager'?'manager':u.role==='reviewer'?'reviewer':'staff';
  showSchedules(false);clearFilters();resetWorkSearch();setBoardData(r);showSync(r.scheduleFailure?'定期工單暫時未能檢查，可按「重新整理」重試。':'');
  $('sessionPanel').hidden=true;$('workMast').hidden=false;$('loginPanel').hidden=true;$('workspace').hidden=false;$('accountMenu').hidden=false;$('accountMenu').textContent=u.surname+'｜帳號';
@@ -39,7 +40,7 @@ function removeBoard(){
  tasks=[];staff=[];current='';clearPhoto();user=null;resetWorkSearch();resetHistoryView();resetPersonalReminders();clearFilters();$('list').replaceChildren();$('detailBody').replaceChildren();
  for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close();
 }
-async function expireSession(){await cancelDeviceSubscription().catch(()=>{});setFlowToken('');removeBoard();entry();$('loginError').textContent='登入已到期，請重新登入。';}
+async function expireSession(){setFlowToken('');removeBoard();entry();$('loginError').textContent='登入已到期，請重新登入。';}
 $('togglePass').onclick=()=>{
  pass.type=pass.type==='password'?'text':'password';
  $('togglePass').textContent=pass.type==='password'?'顯示':'隱藏';$('togglePass').setAttribute('aria-pressed',String(pass.type==='text'));
@@ -66,7 +67,7 @@ $('accountMenu').onclick=()=>{
 $('pwForm').onsubmit=async e=>{
  e.preventDefault();if(busy)return;busy=true;
  const b=e.submitter;b.disabled=true;$('pwError').textContent='';
- try{const r=await api('password',{current:$('currentPass').value,password:$('newPass').value});setFlowToken(r.token);$('accountDlg').close();e.target.reset();toast('密碼已更新，其他裝置已登出。');}
+ try{const r=await api('password',{current:$('currentPass').value,password:$('newPass').value});await cancelDeviceSubscription().catch(()=>{});setFlowToken(r.token);$('accountDlg').close();e.target.reset();toast('密碼已更新，其他裝置已登出。');}
  catch(e){$('pwError').textContent=e.message;}
  finally{busy=false;b.disabled=false;}
 };

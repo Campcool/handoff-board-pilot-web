@@ -35,12 +35,20 @@ installButton.onclick=async()=>{
  }
 };
 let deviceRevision=0,deviceBusy=false;
+const pushOwnerKey='sgut-flow-push-device-user';
+function saveDeviceOwner(value){try{if(value)localStorage.setItem(pushOwnerKey,value);else localStorage.removeItem(pushOwnerKey);}catch{}}
+async function clearPriorDeviceOwner(id){
+ let last=null;try{last=localStorage.getItem(pushOwnerKey);}catch{}
+ if(last&&last!==id)await cancelDeviceSubscription().catch(()=>{});
+}
+
 const deviceSupport=()=>('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
 async function cancelDeviceSubscription(){
  const reg=await navigator.serviceWorker?.getRegistration();
  const sub=await reg?.pushManager?.getSubscription();
  if(sub)await sub.unsubscribe();
  for(const n of await reg?.getNotifications()||[])n.close();
+ saveDeviceOwner(null);
 }
 function clearDeviceBadge(){
  ++deviceRevision;$('actionCount').textContent='讀取中';
@@ -61,7 +69,11 @@ async function refreshFlowPush(){
   const bound=!!status?.enabled;
   if(!valid())return;
   renderChecks({ready:!!reg?.active,bound,state:status?.testState||'none'});
-  $('enableNotice').disabled=deviceBusy||!supported||!!bound;
+  if(bound)saveDeviceOwner(identity.id);
+  const upgrade=config.business===true&&bound&&status?.business!==true;
+  $('deviceScope').textContent=config.business===true?'自願開啟後，會接收與本人有關的派單、改派或待驗收通知。預約背景提醒還未開放。':'目前只提供本人主動發送的測試通知。';
+  $('enableNotice').textContent=upgrade?'啟用工單通知':'開啟推播';
+  $('enableNotice').disabled=deviceBusy||!supported||(bound&&!upgrade);
   $('testNotice').disabled=deviceBusy||!bound;$('disableNotice').disabled=deviceBusy||!sub;
   $('deviceStatus').textContent=bound?'這台裝置已啟用。':supported?'可開啟這台裝置的通知。':'這個環境目前無法啟用推播。';
  }catch(e){if(valid()){renderChecks({});$('actionCount').textContent='件數未取得';$('deviceStatus').textContent=e.message;}}
@@ -76,7 +88,11 @@ async function changeNotice(action){
   if(action==='enable'){
    const config=await api('push/config');if(!config.enabled)throw Error('推播尚未設定。');
    const key=Uint8Array.from(atob(config.publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-   if(sub)await sub.unsubscribe();
+   if(sub){
+    const status=await api('push/status',{endpoint:sub.endpoint});
+    if(status?.enabled)await api('push/unsubscribe',{endpoint:sub.endpoint});
+    await sub.unsubscribe();
+   }
    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
    if(user!==identity){await sub.unsubscribe();return;}
    await api('push/subscribe',{subscription:sub.toJSON()});
@@ -85,7 +101,7 @@ async function changeNotice(action){
     if(user!==identity)return;
     const notes=await reg.getNotifications({tag:'flow-device-verify'});
     const proof=notes[0]?.data?.proof;
-    if(proof){await api('push/confirm',{endpoint:sub.endpoint,proof});notes[0].close();return;}
+    if(proof){await api('push/confirm',{endpoint:sub.endpoint,proof});saveDeviceOwner(identity.id);notes[0].close();return;}
     await new Promise(resolve=>setTimeout(resolve,500));
    }
    throw Error('裝置未收到驗證通知，請重新開啟推播。');
