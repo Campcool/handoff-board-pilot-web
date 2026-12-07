@@ -1,16 +1,6 @@
 'use strict';
-const appearanceKey='sgut-board-appearance-v1';
-let settings={theme:'mist',history:'collapsed'};
-try{const saved=JSON.parse(localStorage.getItem(appearanceKey)||'{}');if(['mist','paper','sage'].includes(saved.theme))settings.theme=saved.theme;if(['collapsed','expanded'].includes(saved.history))settings.history=saved.history;}catch{}
 let historyItems=[],historyToken=0,historyMore=false,historyOffset=0,historyTimer,historyIdentity=null,historyKey='';
 let archivePeopleIdentity=null,archivePeopleLoaded=0,archivePeopleRequest=0;
-function applyBoardTheme(theme){
- settings.theme=theme;document.documentElement.dataset.boardTheme=theme;$('boardTheme').value=theme;
-}
-function storeAppearance(){try{localStorage.setItem(appearanceKey,JSON.stringify(settings));}catch{}}
-applyBoardTheme(settings.theme);$('historyDisplay').value=settings.history;
-$('boardTheme').onchange=e=>{applyBoardTheme(e.target.value);storeAppearance();};
-$('historyDisplay').onchange=e=>{settings.history=e.target.value;storeAppearance();setHistoryDefault();};
 function showWorkQueue(archive,carryKeyword=false){
  const pane=$('workHistory'),wasOpen=pane.open&&!pane.hidden;
  if(archive&&carryKeyword&&!$('historyQuery').value&&$('search').value)$('historyQuery').value=$('search').value;
@@ -19,7 +9,8 @@ function showWorkQueue(archive,carryKeyword=false){
  if(archive&&!wasOpen&&user)void loadHistory();
  if(!archive){++historyToken;clearTimeout(historyTimer);}
 }
-function setHistoryDefault(){showWorkQueue(settings.history==='expanded'&&!!user);}
+function setHistoryDefault(){showWorkQueue(window.SGUTAppearance?.history()==='expanded'&&!!user);}
+document.addEventListener('sgut:history-preference',setHistoryDefault);
 function resetHistoryView(){
  $('workUpdated').hidden=true;
  historyIdentity=user;++historyToken;clearTimeout(historyTimer);historyItems=[];historyMore=false;historyOffset=0;historyKey='';
