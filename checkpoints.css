@@ -1,0 +1,20 @@
+.ticket-checkpoints,.checkpoint-dispatch{margin-block:12px;padding:12px;border:1px solid var(--line,currentColor);border-radius:12px}
+.ticket-checkpoints h3{margin:0;font-size:1rem}
+.ticket-checkpoints p,.checkpoint-dispatch p{margin:.4rem 0}
+.checkpoint-dispatch[hidden]{display:none}
+.checkpoint-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.checkpoint-slot-list,.checkpoint-history ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}
+.checkpoint-slot{padding:8px 10px;border-inline-start:3px solid var(--line,currentColor);border-radius:4px;background:color-mix(in srgb,currentColor 5%,transparent);overflow-wrap:anywhere}
+.checkpoint-slot[data-checkpoint-state="due"]{border-inline-start-color:#df8a30}
+.checkpoint-slot[data-checkpoint-state="done"]{border-inline-start-color:#3aab76}
+.checkpoint-slot-head>span,.checkpoint-slot-head>small,.checkpoint-slot small,.checkpoint-history small{font-size:.85rem}
+.checkpoint-report,.checkpoint-config,.checkpoint-history{margin-top:10px}
+.checkpoint-report label{display:block;margin-top:8px}
+.checkpoint-times{display:grid;gap:6px;margin-bottom:6px}
+.checkpoint-time{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.checkpoint-time label{display:block;min-width:0;margin:0}
+.checkpoint-time input{display:block;min-width:0;width:100%}
+.checkpoint-controls{margin-block:8px}
+#checkpointError:empty{display:none}
+.checkpoint-action{margin-top:8px}
+.checkpoint-action>button{min-height:42px}
