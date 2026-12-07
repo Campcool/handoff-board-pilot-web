@@ -20,4 +20,26 @@ jobs:
           set -euo pipefail
           token="$(curl --fail --silent --show-error --max-time 12 -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sgut-flow-appointment-clock-v1" | jq -er '.value')"
           echo "::add-mask::$token"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            SGUT_OIDC_TOKEN="$token" python3 - <<'PY'
+          import base64,json,os,re,time
+          def decode(s): return json.loads(base64.urlsafe_b64decode(s+'='*((-len(s))%4)))
+          h,c=map(decode,os.environ['SGUT_OIDC_TOKEN'].split('.')[:2])
+          now=int(time.time())
+          repo='Campcool/handoff-board-pilot-web'
+          ref='refs/heads/main'
+          checks={
+              'header': h.get('alg')=='RS256' and bool(re.fullmatch(r'[-_A-Za-z0-9]{1,100}',h.get('kid',''))) and not h.get('crit'),
+              'issuer_audience': c.get('iss')=='https://token.actions.githubusercontent.com' and c.get('aud')=='sgut-flow-appointment-clock-v1',
+              'repo_name': c.get('repository')==repo,
+              'repo_ids': c.get('repository_id')=='1485612654' and c.get('repository_owner_id')=='225823674',
+              'ref': c.get('ref')==ref,
+              'workflow_ref': c.get('workflow_ref')==repo+'/.github/workflows/appointment-clock.yml@'+ref,
+              'event': c.get('event_name')=='workflow_dispatch',
+              'time': all(type(c.get(k)) is int for k in ('exp','iat','nbf')) and c['exp']>now and c['nbf']<=now+10 and now-360<=c['iat']<=now+10 and c['exp']-c['iat']<=360,
+              'jti': bool(re.fullmatch(r'[-_A-Za-z0-9]{8,100}',str(c.get('jti','')))),
+          }
+          print('OIDC claim checks (booleans only): '+json.dumps(checks,sort_keys=True))
+          PY
+          fi
           curl --fail --silent --show-error --max-time 45 --request POST -H "Authorization: Bearer $token" https://handoff-pilot-api.charmingchen.chatgpt.site/api/internal/appointment-clock
