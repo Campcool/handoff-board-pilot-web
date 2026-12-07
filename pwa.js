@@ -57,12 +57,14 @@ async function refreshFlowPush(){
   const supported=deviceSupport()&&config.enabled;
   const reg=supported?await navigator.serviceWorker.getRegistration():null;
   const sub=await reg?.pushManager.getSubscription();
-  const bound=sub&&(await api('push/status',{endpoint:sub.endpoint})).enabled;
+  const status=sub?await api('push/status',{endpoint:sub.endpoint}):null;
+  const bound=!!status?.enabled;
   if(!valid())return;
+  renderChecks({ready:!!reg?.active,bound,state:status?.testState||'none'});
   $('enableNotice').disabled=deviceBusy||!supported||!!bound;
   $('testNotice').disabled=deviceBusy||!bound;$('disableNotice').disabled=deviceBusy||!sub;
   $('deviceStatus').textContent=bound?'這台裝置已啟用。':supported?'可開啟這台裝置的通知。':'這個環境目前無法啟用推播。';
- }catch(e){if(valid()){$('actionCount').textContent='件數未取得';$('deviceStatus').textContent=e.message;}}
+ }catch(e){if(valid()){renderChecks({});$('actionCount').textContent='件數未取得';$('deviceStatus').textContent=e.message;}}
 }
 async function changeNotice(action){
  if(!user||deviceBusy)return;const identity=user;deviceBusy=true;
@@ -95,7 +97,40 @@ async function changeNotice(action){
 }
 for(const [key,id] of [['enable','enableNotice'],['test','testNotice'],['disable','disableNotice']])$(id).onclick=()=>changeNotice(key);
 function afterFlowBoard(){
+ if(pendingClick)void confirmClick();
  void refreshFlowPush();
  const url=new URL(location.href),id=url.searchParams.get('ticket');
  if(/^GA-\d{1,10}$/.test(id||'')){url.searchParams.delete('ticket');history.replaceState(null,'',url);void openDailyTicket(id);}
+}
+function renderChecks({ready,bound,state}){
+ const pass='已通過',fix='需要處理',unknown='無法判斷';
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const permission='Notification' in window?Notification.permission:null;
+ const rows=[
+  ['瀏覽器與 Service Worker',ready?pass:ready===undefined?unknown:fix,ready?'已就緒。':ios&&!appWindow()?'加入主畫面，再從圖示開啟。':'以支援 Web Push 的瀏覽器開啟並重新檢查。'],
+  ['網站通知權限',permission==='granted'?pass:permission?fix:unknown,permission==='granted'?'已允許。':permission==='denied'?'已封鎖，請至網站與系統通知設定允許。':permission==='default'?'尚未決定。要加入時按「開啟推播」。':'此環境未提供權限狀態。'],
+  ['此裝置與本人綁定',bound?pass:bound===undefined?unknown:fix,bound?'原生訂閱與目前登入階段已核對。':'請在這台裝置開啟推播，再重新檢查。'],
+  ['本人點擊測試通知',state==='received'?pass:state==='rejected'||state==='expired'?fix:unknown,state==='received'?'已確認收到。':state==='pending'?'已提交，待本人在兩分鐘內點擊通知。':state==='expired'?'測試已過期，請重新傳送。':state==='rejected'?'服務未接受，請重新檢查後再試。':'請傳送測試並點擊當次通知。'],
+  ['桌面角標介面','setAppBadge' in navigator?pass:unknown,'setAppBadge' in navigator?'此環境支援更新；實際顯示請看桌面。':'此環境未提供角標介面，可查看 App 內件數。']
+ ];
+ if(/Android/.test(navigator.userAgent))rows[4][2]+=' Android 桌面依系統與啟動器而定。';
+ $('checkRows').replaceChildren(...rows.map(([label,result,hint])=>{const li=document.createElement('li');const mark=document.createElement('span');mark.setAttribute('aria-hidden','true');mark.textContent=result===pass?'✓ ':result===fix?'! ':'○ ';li.append(mark,document.createTextNode(label+'：'+result+'。'+hint));return li;}));
+}
+$('pushCheck').ontoggle=()=>{if($('pushCheck').open)void refreshFlowPush();};
+$('checkAgain').onclick=()=>refreshFlowPush();
+let pendingClick=new URLSearchParams(location.hash.slice(1)).get('test-click');
+if(pendingClick)history.replaceState(null,'',location.pathname+location.search);
+navigator.serviceWorker?.addEventListener('message',e=>{
+ if(e.source!==navigator.serviceWorker.controller||e.data?.type!=='test-click')return;
+ pendingClick=e.data.receipt;if(user)void confirmClick();
+});
+async function confirmClick(){
+ const identity=user,receipt=pendingClick;pendingClick=null;
+ if(!identity||!/^[a-f0-9]{64}$/.test(receipt||''))return;
+ try{
+  const reg=await navigator.serviceWorker.getRegistration(),sub=await reg?.pushManager?.getSubscription();
+  if(!sub||user!==identity)return;
+  await api('push/received',{endpoint:sub.endpoint,receipt});
+  if(user===identity){await refreshFlowPush();toast('已確認本人收到本次測試通知。');}
+ }catch{if(user===identity)toast('此通知無法確認，請在裝置通知重新測試。');}
 }
