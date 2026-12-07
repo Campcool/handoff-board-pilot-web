@@ -33,7 +33,7 @@ const completionControls='<section class="completion-media" aria-label="照片�
  '<input id="completionCamera" type="file" class="sr-only" tabindex="-1" aria-label="開相機拍照" accept="image/*" capture="environment">'+
  '<input id="completionPhoto" type="file" class="sr-only" tabindex="-1" aria-label="從相簿選照片" accept="image/*">'+
  '<img id="completionPreview" alt="待送出的照片預覽" hidden></section>';
-function hasDetailDraft(){return Boolean($('progress')?.value.trim()||completionDraft?.photo||completionDraft?.pending);}
+function hasDetailDraft(){return Boolean(checkpointsHasDraft()||$('progress')?.value.trim()||completionDraft?.photo||completionDraft?.pending);}
 function drawCompletionPhoto(draft){
  const img=$('completionPreview'),remove=$('completionRemove'),submit=$('detailBody').querySelector('.ticket-submit-row [data-step="'+(editMode||confirming)+'"]');
  if(!img||!remove||!submit)return;
@@ -187,7 +187,7 @@ function detail(){
  const source=src?'<details class="detail-fold"><summary>排程來源</summary><div class="detail-fold-body"><p>定期開單：'+esc(src.openAt)+'</p>'+(src.checklist?'<p class="schedule-note">'+esc(src.checklist)+'</p>':'')+(src.checkId?'<p>原檢查表：'+esc(src.checkId)+'</p>':'')+(src.checkUrl?.startsWith('https://')?'<a href="'+esc(src.checkUrl)+'" target="_blank" rel="noopener noreferrer">開啟原檢查表</a>':'')+'</div></details>':'';
  const mediaLabel=x=>x.kind==='supplement'?'驗收補充照片':x.kind==='close'?'驗收照片':x.kind==='complete'?'結案照片':x.kind==='review'?'送驗收照片':'回報照片';
  const logs=[...(t.log||[])].reverse(), fmt=x=>'<li><p>'+esc(x.note)+'</p><time>'+esc(x.time)+(x.actorLabel?' · '+esc(x.actorLabel):'')+(!x.actor&&x.kind!=='system'?' · 作者未確認':'')+'</time>'+(x.evidence?'<details class="detail-evidence"><summary>'+ (mediaLabel(x)==='回報照片'?'查看這次回報的照片':'查看'+mediaLabel(x))+'</summary><img loading="lazy" class="detailpic" alt="'+mediaLabel(x)+'" data-media="'+esc(photoUrl(t).replace(/photo$/,'evidence/'+Number(x.evidence)))+'"></details>':'')+'</li>';
- const latest=logs[0],older=logs.slice(1);
+ const latest=logs.find(x=>x.kind!=='checkpoint-config'),older=logs.filter(x=>x!==latest);
  $('detail').classList.toggle('editing-ticket',Boolean(editor));
  $('taskRef').innerHTML=badge(t.status)+(due?' '+badge(due,due==='late'?'逾期':'今日到期'):'');
  const fact=(label,value)=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>';
@@ -199,7 +199,7 @@ function detail(){
  const controls=(primary.length||specialControl)?'<div class="ticket-control">'+(primary.length?'<div class="ticket-primary" role="group" aria-label="常用操作">'+primary.join('')+'</div>':'')+specialControl+'</div>':'';
  const overview=(acceptNotice?'<p class="accept-receipt" role="status">'+esc(acceptNotice)+'</p>':'')+
   '<section class="detail-latest" aria-labelledby="ticketHistoryTitle"><h3 id="ticketHistoryTitle">最新進度</h3>'+
-  (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+job+
+  (latest?'<ol class="timeline">'+fmt(latest)+'</ol>':'<p class="muted">尚無進度紀錄</p>')+'</section>'+facts+job+checkpointSection(t)+
   (role==='manager'?'<p class="ticket-view-only">主管唯讀</p>':user?.teamReview&&live&&role==='staff'&&!staffUser&&!collab&&!next&&!primary.length&&t.status!=='review'?'<p class="ticket-view-only">這張工單未指派給你，可查看目前進度。'+(!policy?.direct?'送驗收後可補充資料。':'')+'</p>':'')+(policy&&!policy.direct&&t.status==='review'&&!verify?'<p class="ticket-view-only">'+(staffUser?'已送驗收，不能自行結案。':t.reviewAccess.direct?'此視角無驗收權。':'這張工單需由主管或指定驗收人確認。')+'</p>':'')+
   (supplement?'<p class="ticket-supplement-reason"><strong>待補件</strong><br>'+esc(latestReturn(t)?.note||'這張工單待補件。')+'</p>':'')+
   pending+(next?'<div class="ticket-next" aria-label="建議的下一步">'+next+stateStrip+'</div>':'')+

@@ -192,7 +192,7 @@ function render(){
  $('queueReadout').hidden=!$('queueReadout').textContent;
  $('workMore').hidden=!workMore;
  $('list').innerHTML=rows.length?rows.map(t=>{
-  const due=deadline(t,today,nowTime),latest=t.log?.at(-1)?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':needsSupplement(t)?'開啟並補件':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):role==='reviewer'&&t.status==='review'?'查看驗收':isCollaborator(t)?'開啟協辦工單':'看工單';
+  const due=deadline(t,today,nowTime),latest=t.log?.findLast(x=>x.kind!=='checkpoint-config')?.note||'尚無進度紀錄',mine=actingAsAssignee(t),next=mine?(t.status==='new'?'開啟並接單':needsSupplement(t)?'開啟並補件':['active','blocked'].includes(t.status)?'開啟並回報':'看工單'):['dispatch','lead'].includes(role)?(t.change?('審核'+pendingLabel(t)):t.status==='review'?'查看驗收':'看工單'):role==='reviewer'&&t.status==='review'?'查看驗收':isCollaborator(t)?'開啟協辦工單':'看工單';
   const peerReview=!mine&&t.status==='review'&&t.reviewAccess?.close&&!t.change;
   const guided=peerReview|| (mine?t.status!=='review':['dispatch','lead'].includes(role)&&!!(t.change||t.status==='review')||!mine&&role==='reviewer'&&t.status==='review'&&(!t.reviewAccess||t.reviewAccess.close));
   return '<button type="button" class="card '+(due==='late'?'overdue':'')+(t.marker?' marked mark-'+esc(t.marker):'')+'" data-id="'+esc(t.id)+'"><div class="work-card-kicker"><span class="work-category">'+esc(SGUT_CATEGORIES.label(t.category))+'</span><span class="ticket sr-only">'+esc(t.id)+'</span><span class="case-states">'+(due?badge(due,due==='late'?'逾期':'今日到期')+' ':'')+((drawers&&drawerOpen===t.status)||(drawers&&drawerOpen==='working'&&t.status==='active')?'':badge(t.status))+(needsSupplement(t)?' '+badge('supplement','待補件'):'')+(t.change?' '+badge('change','待審'+pendingLabel(t)):'')+'</span></div><h3 class="case-title">'+esc(t.title)+'</h3><div class="cardmeta"><span>主責 '+esc(t.owner)+'</span>'+(t.due?'<span>期限 '+esc(t.due)+'</span>':'')+(t.appointment?'<span>預約 '+esc(t.appointment)+'</span>':'')+(t.hasPhoto?'<span>有照片</span>':'')+'</div>'+(t.log?.length?'<p class="cardnote">'+esc(latest)+'</p>':'')+(guided?'<span class="card-action card-next">'+(peerReview?'查看驗收':next)+'</span>':'<span class="work-card-arrow" aria-hidden="true">›</span>')+'</button>';
@@ -244,7 +244,7 @@ function clearPhoto(){
  $('preview').hidden=true;$('preview').removeAttribute('src');$('removePhoto').hidden=true;
  $('photoState').textContent='照片附件（選填）';$('save').disabled=updating;
 }
-function hasDraft(){return $('requiresReview').checked||$('locationField').value.trim()||$('instruction').value.trim()||$('subject').value.trim()||img||loading||$('assignee').value||$('category').value||$('appointment').value||$('due').value!==day(1);}
+function hasDraft(){if($('newCheckpoints')?.querySelector('[data-checkpoint-time]'))return true;return $('requiresReview').checked||$('locationField').value.trim()||$('instruction').value.trim()||$('subject').value.trim()||img||loading||$('assignee').value||$('category').value||$('appointment').value||$('due').value!==day(1);}
 function closeSheet(dialog){
  if(updating)return;
  if(dialog.id==='newDlg'&&hasDraft()&&!confirm('還沒派單。確定要關閉並放棄這次填寫嗎？'))return;
@@ -259,7 +259,7 @@ window.addEventListener('beforeunload',e=>{
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeSheet($(b.dataset.close)));
 for(const id of ['newDlg','detail'])$(id).addEventListener('cancel',e=>{e.preventDefault();closeSheet($(id));});
 function openNew(photo){
- $('newForm').reset();$('dispatchReviewChoice').hidden=!user?.teamReview;$('newExtras').open=false;$('dispatchPhotoMenu').open=false;$('assignee').value='';dispatchAssignment.reset();$('due').value=day(1);$('due').min=day();$('newError').textContent='';clearPhoto();
+ $('newForm').reset();resetDispatchCheckpoints();$('dispatchReviewChoice').hidden=!user?.teamReview;$('newExtras').open=false;$('dispatchPhotoMenu').open=false;$('assignee').value='';dispatchAssignment.reset();$('due').value=day(1);$('due').min=day();$('newError').textContent='';clearPhoto();
  createKey=crypto.randomUUID();pendingPayload='';$('save').textContent='確認派單';newTrigger=document.activeElement;
  $('newDlg').showModal();if(photo)$('fileCamera').click();else $('subject').focus();
 }
@@ -301,7 +301,8 @@ $('newForm').onsubmit=async e=>{
  if(!title&&!img){$('newError').textContent='請填寫交辦說明，或附上一張照片。';$('subject').focus();return;}
  if(!owner){$('newError').textContent='請選擇承辦人。';$('assignee').focus();return;}
  if(!SGUT_CATEGORIES.isValid(category)){$('newError').textContent='請選擇工作分類。';$('category').focus();return;}
- const form={title,location:$('locationField').value.trim(),instruction:$('instruction').value.trim(),photo:img,owner,collaborators:dispatchAssignment.read(),due,category,appointment,...(user?.teamReview?{requiresReview:$('requiresReview').checked}:{})},signature=JSON.stringify(form);
+ let checkpointTimes;try{checkpointTimes=getDispatchCheckpoints();}catch(err){$('newError').textContent=err.message;return;}
+ const form={title,checkpointTimes,location:$('locationField').value.trim(),instruction:$('instruction').value.trim(),photo:img,owner,collaborators:dispatchAssignment.read(),due,category,appointment,...(user?.teamReview?{requiresReview:$('requiresReview').checked}:{})},signature=JSON.stringify(form);
  if(pendingPayload&&signature!==pendingPayload)createKey=crypto.randomUUID();
  pendingPayload=signature;
  updating=true;$('save').disabled=true;$('save').textContent='派單中…';$('newError').textContent='';
