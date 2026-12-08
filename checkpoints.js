@@ -1,7 +1,7 @@
 'use strict';
 const checkpointTimeField=/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 const checkpointFieldLabels=(times=[])=>times.map((slot,i)=>'<div class="checkpoint-time"><label>第 '+(i+1)+' 個時段<input aria-label="第 '+(i+1)+' 個巡查時間" data-checkpoint-time type="time" step="60" value="'+esc(slot)+'"></label><button class="secondary" type="button" data-checkpoint-remove aria-label="移除時段 '+(i+1)+'">移除</button></div>').join('');
-const checkpointControls=times=>'<div class="checkpoint-times">'+checkpointFieldLabels(times)+'</div><button class="secondary" type="button" data-checkpoint-add>＋ 新增時間</button>';
+const checkpointControls=times=>'<div class="checkpoint-times">'+checkpointFieldLabels(times)+'</div><button class="secondary" type="button" data-checkpoint-add>'+FlowIcons.svg('plus')+' 新增時間</button>';
 function checkpointTimes(node){
  const times=[...node.querySelectorAll('[data-checkpoint-time]')].map(x=>x.value);
  if(times.length>8||times.some(v=>!checkpointTimeField.test(v))||new Set(times).size!==times.length)throw Error('請填寫每個時間，並移除重複的時段。');
@@ -101,7 +101,7 @@ function checkpointSection(t){
   const item=todayLogs.find(x=>x.slot===slot),scheduledToday=today+' '+slot>=(settings?.started?.[slot]||''),due=scheduledToday&&slot<=clock;
   const tag=item?'已回報':!stillOpen?'已停止':!scheduledToday?'明天開始':!due?'未到時間':t.status==='review'?'未回報 · 待驗收':'待巡查';
   const desc=item?'<p>'+esc(item.note.replace(/^巡查 [0-9:]+：/,''))+'</p><small>'+esc(item.time)+(item.actorLabel?' · '+esc(item.actorLabel):'')+'</small>':'';
-  const action=canReport&&!item&&times.includes(slot)?'<div class="checkpoint-action"><button class="primary" type="button" data-checkpoint-report="'+esc(slot)+'" aria-label="'+esc(slot)+' 完成巡查">✓ 完成巡查</button><details class="checkpoint-report"><summary>＋ 加備註（選填）</summary><label>現場狀況<textarea maxlength="240" rows="2" data-checkpoint-note placeholder="例如：仍有滴水，已擦乾並放置警示牌"></textarea></label></details></div>':'';
+  const action=canReport&&!item&&times.includes(slot)?'<div class="checkpoint-action"><button class="primary" type="button" data-checkpoint-report="'+esc(slot)+'" aria-label="'+esc(slot)+' 完成巡查">'+FlowIcons.svg('check')+' 完成巡查</button><details class="checkpoint-report"><summary>'+FlowIcons.svg('plus')+' 加備註（選填）</summary><label>現場狀況<textarea maxlength="240" rows="2" data-checkpoint-note placeholder="例如：仍有滴水，已擦乾並放置警示牌"></textarea></label></details></div>':'';
   const waiting=!item&&scheduledToday&&!due&&stillOpen;
   return '<li class="checkpoint-slot" '+(waiting?'data-due-slot="'+esc(slot)+'" ':'')+'data-checkpoint-state="'+(item?'done':due&&stillOpen&&t.status!=='review'?'due':'waiting')+'"><div class="checkpoint-slot-head"><strong>'+esc(slot)+'</strong><span>'+tag+'</span></div>'+desc+
    (due?action:waiting&&action?'<template>'+action+'</template>':'')+'</li>';

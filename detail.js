@@ -26,9 +26,9 @@ async function fetchDetailMedia(el,path){
  finally{delete el.dataset.loading;}
 }
 const completionControls='<section class="completion-media" aria-label="照片附件（選填）">'+
- '<div class="attachment-line"><details id="completionMenu" class="attachment-menu"><summary aria-label="新增照片附件">＋</summary>'+
- '<div class="attachment-options"><button type="button" class="secondary" data-evidence="camera">拍照</button>'+
- '<button type="button" class="secondary" data-evidence="gallery">從相簿選</button></div></details>'+
+ '<div class="attachment-line"><details id="completionMenu" class="attachment-menu"><summary aria-label="新增照片附件">'+FlowIcons.svg('paperclip')+'</summary>'+
+ '<div class="attachment-options"><button type="button" class="secondary" data-evidence="camera">'+FlowIcons.svg('camera')+' 拍照</button>'+
+ '<button type="button" class="secondary" data-evidence="gallery">'+FlowIcons.svg('image')+' 從相簿選</button></div></details>'+
  '<p id="completionStatus" role="status">照片附件（選填）</p><button type="button" class="link" data-evidence="remove" id="completionRemove" hidden>移除照片</button></div>'+
  '<input id="completionCamera" type="file" class="sr-only" tabindex="-1" aria-label="開相機拍照" accept="image/*" capture="environment">'+
  '<input id="completionPhoto" type="file" class="sr-only" tabindex="-1" aria-label="從相簿選照片" accept="image/*">'+
@@ -59,19 +59,12 @@ $('detailBody').addEventListener('change', e=>{
  if(['completionCamera','completionPhoto'].includes(e.target.id)) void pickCompletionPhoto(e.target.files[0]);
 });
 const detailsButton=(key,label)=>action(key,label,'ticket-inline');
-const coreButton=(key,label,kind='main')=>action(key,label,'ticket-main-button '+kind);
-const specialIcons={
- person:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h3m5 1v6m-3-3h6"/>',
- palette:'<path d="M12 3a9 9 0 1 0 0 18h1a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.6h2a4 4 0 0 0 4-4C21 7 17 3 12 3Z"/><path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01"/>',
- tag:'<path d="M3 4h8l9 9-7 7-9-9V4Z"/><circle cx="8" cy="8" r="1"/>',
- bell:'<path d="M18 8a6 6 0 0 0-12 0v6l-2 3h16l-2-3V8Zm-8 12h4"/>',
- calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-3-2.5h6"/>',
- flag:'<path d="M5 21V4m0 1c5-5 8 4 14 0v10c-6 4-9-5-14 0"/>',
- reply:'<path d="m9 6-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v3"/>'
-};
+const coreButton=(key,label,kind='main')=>action(key,label,'ticket-main-button '+kind,detailActionIcons[key]);
+const specialIcons={person:'user-round-plus',palette:'palette',tag:'tag',bell:'bell',calendar:'calendar-days',flag:'flag',reply:'reply'};
+const detailActionIcons={'accept:next':'clipboard-check','accept':'check','confirm:close':'check-check','mode:review':'clipboard-check','mode:note':'square-pen','mode:pending':'calendar-clock','mode:appointment':'calendar-clock','mode:complete':'check-check','mode:supplement':'paperclip'};
 const specialRow=(key,label,description,icon,tone)=>{
  const descriptionId='special-'+key.replace(':','-');
- return '<button type="button" class="ticket-menu-item" aria-label="'+esc(label)+'" aria-describedby="'+descriptionId+'" data-step="'+key+'" data-tone="'+tone+'"><span class="ticket-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+specialIcons[icon]+'</svg></span><span class="ticket-menu-text"><strong>'+esc(label)+'</strong><small id="'+descriptionId+'">'+esc(description)+'</small></span><span class="ticket-menu-arrow" aria-hidden="true">›</span></button>';
+ return '<button type="button" class="ticket-menu-item" aria-label="'+esc(label)+'" aria-describedby="'+descriptionId+'" data-step="'+key+'" data-tone="'+tone+'"><span class="ticket-menu-icon" aria-hidden="true">'+FlowIcons.svg(specialIcons[icon])+'</span><span class="ticket-menu-text"><strong>'+esc(label)+'</strong><small id="'+descriptionId+'">'+esc(description)+'</small></span><span class="ticket-menu-arrow" aria-hidden="true">'+FlowIcons.svg('chevron-right')+'</span></button>';
 };
 let detailReturnStep='';
 
@@ -137,7 +130,7 @@ function detail(){
  if(role!=='manager'&&(!user?.teamReview||role!=='staff'||staffUser||collab))special.push(specialRow('mode:marker','加上顏色標記','只有你看得到，不會變更工單狀態。','palette','green'));
  if(staffWorking)special.push(specialRow('mode:block','標記卡關','讓主管知道你遇到什麼、需要誰協助。','flag','amber'));
  if((policy?policy.return:verify)&&t.status==='review')special.push(specialRow('mode:return','退回補件','說明要補什麼，工單會回到承辦人手上。','reply','amber'));
- const specialControl=special.length?'<details class="ticket-special"><summary><span class="special-dots" aria-hidden="true">···</span>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>':'';
+ const specialControl=special.length?'<details class="ticket-special"><summary><span class="special-dots" aria-hidden="true">'+FlowIcons.svg('ellipsis')+'</span>特殊操作</summary><div class="ticket-menu">'+special.join('')+'</div></details>':'';
  const stateStrip=staffUser&&t.status==='new'?'<p class="ticket-next-hint">先接單，再回報進度或'+(policy?.direct?'直接結案':'送驗收')+'。</p>':'';
  const pending=t.change?'<div class="ticket-state"><div><strong>待確認：'+pendingLabel(t)+'</strong><p class="ticket-request-value">'+esc(t.change.label||t.change.appointment||t.change.due)+'</p><p class="ticket-request-note">'+esc(t.change.note)+'</p></div>'+
   (staffWorking&&t.change.type==='transfer'?'<p id="transferReviewHint">改派審核中，目前仍由你承辦，可繼續備註。審核完成後，由當時的承辦人送驗收。</p>':'')+
@@ -151,7 +144,7 @@ function detail(){
    editor='<section class="ticket-editor" aria-label="流程說明" tabindex="-1"><p>'+esc(description)+'</p>'+detailsButton('cancel','知道了')+'</section>';
   }else if(editMode==='marker'){
    title='加上顏色標記';hint='用顏色方便自己找工單。只有你看得到，工單狀態不會改變。';submit='儲存顏色';
-   fields='<div class="ticket-colors">'+detailColors.map(([key,label])=>'<label class="ticket-color-choice"><input type="radio" name="ticketColor" value="'+esc(key)+'"'+((t.marker||'')===key?' checked':'')+'><span class="swatch mark-'+key+'" aria-hidden="true"></span><span>'+esc(label)+'</span><span class="choice-check" aria-hidden="true">✓</span>'+'</label>').join('')+'</div>';
+   fields='<div class="ticket-colors">'+detailColors.map(([key,label])=>'<label class="ticket-color-choice"><input type="radio" name="ticketColor" value="'+esc(key)+'"'+((t.marker||'')===key?' checked':'')+'><span class="swatch mark-'+key+'" aria-hidden="true"></span><span>'+esc(label)+'</span><span class="choice-check" aria-hidden="true">'+FlowIcons.svg('check')+'</span>'+'</label>').join('')+'</div>';
   }else if(editMode==='categorize'){
    title='調整分類';hint='改完可用新分類查找，原來的分類仍保留在歷程。';submit='儲存分類';
    fields='<label for="newCategory">新工作分類</label><select id="newCategory">'+categoryOptions(false,t.category)+'</select>';
