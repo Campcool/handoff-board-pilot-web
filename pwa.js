@@ -289,7 +289,7 @@ function renderChecks({ready,bound,state}){
   ['桌面角標介面','setAppBadge' in navigator?pass:unknown,'setAppBadge' in navigator?'此環境支援更新；實際顯示請看桌面。':'此環境未提供角標介面，可查看 App 內件數。']
  ];
  if(/Android/.test(navigator.userAgent))rows[4][2]+=' Android 桌面依系統與啟動器而定。';
- $('checkRows').replaceChildren(...rows.map(([label,result,hint])=>{const li=document.createElement('li');li.dataset.result=result===pass?'pass':result===fix?'fix':'unknown';const mark=document.createElement('span');mark.setAttribute('aria-hidden','true');mark.textContent=result===pass?'✓ ':result===fix?'! ':'○ ';li.append(mark,document.createTextNode(label+'：'+result+'。'+hint));return li;}));
+ $('checkRows').replaceChildren(...rows.map(([label,result,hint])=>{const li=document.createElement('li');li.dataset.result=result===pass?'pass':result===fix?'fix':'unknown';const mark=document.createElement('span');mark.setAttribute('aria-hidden','true');mark.innerHTML=FlowIcons.svg(result===pass?'circle-check':result===fix?'flag':'circle-dot');li.append(mark,document.createTextNode(label+'：'+result+'。'+hint));return li;}));
 }
 $('deviceNotice').ontoggle=()=>{if($('deviceNotice').open)void refreshFlowPush();};
 $('pushCheck').ontoggle=()=>{if($('pushCheck').open)void refreshFlowPush();};

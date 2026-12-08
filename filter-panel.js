@@ -41,7 +41,7 @@ function filterMarkup(scope){
  const sel=(label,key,options)=>'<div><label for="'+eId(scope,key)+'">'+label+'</label><select id="'+eId(scope,key)+'">'+options+'</select></div>';
  const input=(label,key,type,attrs='')=>'<div><label for="'+eId(scope,key)+'">'+label+'</label><input id="'+eId(scope,key)+'" type="'+type+'" '+attrs+'></div>';
  const opts=Object.entries(filterBasis).filter(([k])=>scope==='archive'||k!=='closed').map(([k,v])=>opt(k,v)).join('');
- return '<details class="advanced-filters" id="'+eId(scope,'filters')+'"><summary>'+(scope==='archive'?'篩選分類、處理人與期間':'更多條件')+' <span id="'+eId(scope,'summary')+'"></span></summary><form id="'+eId(scope,'form')+'" class="advanced-form">'+
+ return '<details class="advanced-filters" id="'+eId(scope,'filters')+'"><summary>'+FlowIcons.svg('list-filter')+' '+(scope==='archive'?'篩選分類、處理人與期間':'更多條件')+' <span id="'+eId(scope,'summary')+'"></span></summary><form id="'+eId(scope,'form')+'" class="advanced-form">'+
   (scope==='archive'?'<p class="archive-filter-help">同一欄勾多項，符合任一即可；不同欄的條件要同時符合。</p><div class="archive-pick-stack">'+
    archivePicker('category','工作分類（可複選）',archiveClassOptions())+
    archivePicker('handler','處理人（可複選）','<p class="archive-handler-help">依有紀錄的實際處理人篩選，不只看主責。</p><p id="archiveHandlersStatus" role="status">展開後載入名單。</p><div id="archiveHandlersChoices" class="archive-option-grid"></div><button type="button" class="secondary" id="archiveHandlersRetry" hidden>重試載入</button>')+'</div>':'')+

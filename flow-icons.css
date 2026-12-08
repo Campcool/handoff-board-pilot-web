@@ -1,0 +1,17 @@
+.flow-icon{display:inline-block;width:18px;height:18px;flex:0 0 auto;vertical-align:-.23em;pointer-events:none}
+:where(.tabs,.attachment-options,.checkpoint-controls,.checkpoint-action,.ticket-primary,.ticket-next,.sheet-foot) button:has(>.flow-icon):not([hidden]), :where(#actions,.schedule-tools,.mast-right) button:has(>.flow-icon):not([hidden]), :where(.dialoghead,.calendar-nav) button:has(>.flow-icon):not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:.42rem}
+#workspace .tabs .flow-icon{width:17px;height:17px}
+#workHero .action .flow-icon,.ticket-next .flow-icon{width:19px;height:19px}
+#normalBoard .workspace-utility .flow-icon{width:18px;height:18px}
+.dialoghead .close:has(.flow-icon){width:44px;height:44px;padding:0}
+.attachment-menu summary .flow-icon{width:20px;height:20px}
+.command-forward:has(.flow-icon),.drawer-chevron:has(.flow-icon){width:18px;height:18px;border:0;transform:none;display:inline-grid;place-items:center}
+#workHero .command-forward:has(.flow-icon),#normalBoard .drawer-chevron:has(.flow-icon){border:0;transform:none}
+#normalBoard .drawer-summary[aria-expanded="true"] .drawer-chevron .flow-icon{transform:rotate(180deg)}
+.work-card-arrow .flow-icon,.ticket-detail .ticket-menu-arrow .flow-icon{width:16px;height:16px}
+.ticket-detail .ticket-menu-icon{border-radius:8px}
+.ticket-detail .ticket-menu-icon .flow-icon{width:19px;height:19px}
+.ticket-detail .special-dots:has(.flow-icon){display:inline-grid;place-items:center;line-height:1}
+.device-check li>span:first-child:has(.flow-icon){display:inline-grid;place-items:center}
+.device-check li>span:first-child .flow-icon{width:15px;height:15px}
+@media(max-width:365px){#workspace .tabs .flow-icon{width:15px;height:15px}#workspace .tabs button:has(>.flow-icon){gap:.25rem}.mast-right #accountMenu .flow-icon{display:none}}
